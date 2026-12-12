@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>IntelliDiary — Quiet Notes & Recall</title>
   <script src="/static/app.js"></script>
+  <link rel="icon" type="image/svg+xml" href="/static/icons/intellidiary-favicon.svg" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -21,16 +22,54 @@
       <p>Write freely, save what stayed with you, and recall moments gently.</p>
     </header>
 
-    <section id="auth-section" class="panel">
+    <section id="auth-section" class="auth-panel">
+      <div class="auth-brand">
+        <img src="/static/icons/intellidiary-favicon.svg"
+            alt="IntelliDiary logo"
+            class="auth-logo" />
+        <span>IntelliDiary</span>
+      </div>
       <h2>Welcome back</h2>
-      <div class="row">
+      <p class="auth-subtitle">Sign in to keep writing and retrieving diamonds.</p>
+      <div class="social-login">
+        <button type="button" class="social-button">
+          <img src="/static/icons/google.svg" alt="" />
+          <span>Continue with Google</span>
+        </button>
+
+        <button type="button" class="social-button">
+          <img src="/static/icons/microsoft.svg" alt="" />
+          <span>Continue with Microsoft</span>
+        </button>
+
+        <button type="button" class="social-button">
+          <img src="/static/icons/apple.svg" alt="" />
+          <span>Continue with Apple</span>
+        </button>
+      </div>
+      <div class="auth-divider">
+        <span>or</span>
+      </div>
+      <div class="auth-form">
+
+        <label for="email">Email</label>
         <input id="email" type="email" placeholder="you@example.com" />
-        <input id="password" type="password" placeholder="password (6+ chars)" />
+
+        <label for="password">Password</label>
+        <div class="password-wrapper">
+          <input id="password" type="password">
+          <button type="button" id="toggle-password" aria-label="Show password">
+            <img id="password-eye" src="/static/icons/eye-off.svg" alt="">
+          </button>
+        </div>
+
         <button class="primary" id="sign-in">Sign in</button>
         <button class="ghost" id="create-account">Create account</button>
+
       </div>
+
       <p id="auth-status" class="error-text"></p>
-    </section>
+    </section>  
 
     <div id="app-section" class="hidden">
       <div class="topbar">

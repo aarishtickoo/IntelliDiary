@@ -341,6 +341,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  const password = document.getElementById('password');
+  const toggle = document.getElementById('toggle-password');
+  const eye = document.getElementById('password-eye');
+  toggle.addEventListener('click', () => {
+    const isHidden = password.type === 'password';
+    password.type = isHidden ? 'text' : 'password';
+    eye.src = `/static/icons/${isHidden ? 'eye' : 'eye-off'}.svg`;
+    toggle.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+  });  
   document.getElementById("sign-in").addEventListener("click", () => authAction("login"));
   document.getElementById("create-account").addEventListener("click", () => authAction("signup"));
   document.getElementById("sign-out").addEventListener("click", logout);
