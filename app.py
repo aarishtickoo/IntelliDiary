@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from groq import APIError
 from pydantic import BaseModel, Field
@@ -22,10 +22,9 @@ from store import DiaryStore
 
 AUTH_SECRET = os.getenv("INTELLIDIARY_AUTH_SECRET", "dev-secret-change-in-prod")
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7
-STATIC_DIR = Path(__file__).resolve().parent / "static"
+STATIC_DIR = Path(__file__).resolve().parent / "frontend"
 
 app = FastAPI(title="IntelliDiary")
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 store = DiaryStore()
 extractor = DiaryExtractor()
 
@@ -201,5 +200,19 @@ def ask_recall(
 
 
 @app.get("/", response_class=FileResponse)
-def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "index.html")
+def authentication_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "html" / "authentication.html")
+
+
+@app.get("/static/index.html", include_in_schema=False)
+@app.get("/static/html/index.html", include_in_schema=False)
+def redirect_legacy_frontend() -> RedirectResponse:
+    return RedirectResponse("/", status_code=308)
+
+
+@app.get("/static/dashboard.html", include_in_schema=False)
+def redirect_dashboard() -> RedirectResponse:
+    return RedirectResponse("/static/html/dashboard.html", status_code=308)
+
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

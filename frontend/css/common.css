@@ -1,0 +1,132 @@
+@import url("./theme.css");
+@import url("./authentication.css");
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  line-height: 1.65;
+}
+
+.container {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0.55rem 0.75rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+input:focus {
+  border-color: var(--accent);
+}
+
+button {
+  font: inherit;
+  font-size: 0.92rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+  transition: background 0.15s ease,
+              color 0.15s ease,
+              opacity 0.15s ease,
+              box-shadow 0.15s ease,
+              transform 0.15s ease;
+}
+
+button.primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+button.primary:not(:disabled):hover {
+  opacity: 0.9;
+  box-shadow: 5px 5px 10px rgba(0, 0, 0, 0.15);
+}
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--ink);
+}
+
+button.ghost:not(:disabled):hover {
+  background: var(--accent);
+  color: white;
+  opacity: 0.9;
+}
+
+button.theme-switch {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, 2.125rem);
+  place-items: center;
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+
+.theme-switch::before {
+  content: "";
+  position: absolute;
+  inset: 0.25rem auto 0.25rem 0.25rem;
+  width: 2.125rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+[data-theme="dark"] .theme-switch::before {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-switch::before { transition: transform 0.2s ease; }
+}
+
+.theme-switch span {
+  position: relative;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+[data-theme="light"] .theme-switch span:first-child,
+[data-theme="dark"] .theme-switch span:last-child {
+  color: var(--accent-ink);
+}
+
+.theme-switch:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.error-text {
+  color: var(--error);
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+button:not(:disabled):active {
+  opacity: 0.75;
+}
