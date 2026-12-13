@@ -37,12 +37,18 @@
   <div class="app-layout">
     <aside class="sidebar">
       <div class="sidebar-actions">
-        <a href="new-entry.html" aria-current="page"><img src="../icons/plus.svg" alt="">New Entry</a>
+        <details class="sidebar-new-entry">
+          <summary aria-current="page"><img src="../icons/plus.svg" alt="">New Entry <span aria-hidden="true">⌄</span></summary>
+          <div class="sidebar-entry-types">
+            <a href="new-entry.html?entry_type=one_time">One-time entry</a>
+            <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
+          </div>
+        </details>
       </div>
       <nav class="sidebar-nav" aria-label="Dashboard">
         <ul>
           <li><a href="dashboard.html"><img src="../icons/house.svg" alt="">Home</a></li>
-          <li><a><img src="../icons/file-text.svg" alt="">Entries</a></li>
+          <li><a href="entries.html"><img src="../icons/file-text.svg" alt="">Entries</a></li>
           <li>
             <a href="items.html">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -81,6 +87,20 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.9 2 12 7.9 18 10l-6 2.1L9.9 18l-2.1-5.9L2 10l5.8-2.1L9.9 2Zm8.6 12.5v7m-3.5-3.5h7M19 2v4m-2-2h4"/></svg>
           Save &amp; extract
         </button>
+        <button type="button" class="entry-save" id="save-entry">Save entry</button>
+        <a href="entries.html" id="cancel-entry-edit" class="entry-edit-cancel" hidden>Cancel</a>
+        <details class="entry-edit-options" id="entry-edit-options" hidden>
+          <summary>Entry details</summary>
+          <div>
+            <label>Entry type
+              <select id="edit-entry-type">
+                <option value="one_time">One-time</option>
+                <option value="recurring">Recurring</option>
+              </select>
+            </label>
+            <label>Entry date <input type="date" id="edit-entry-date"></label>
+          </div>
+        </details>
         <button type="button" class="entry-more" aria-label="More entry options" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
         </button>
@@ -90,18 +110,13 @@
       <textarea class="entry-writing" id="entry-text" aria-label="Journal entry" placeholder="Start writing your entry…"></textarea>
 
       <div class="entry-feedback">
+        <p id="save-entry-status" role="status"></p>
         <p id="voice-status" role="status"></p>
         <section class="entry-transcript" id="voice-preview" aria-label="Transcript preview" hidden>
           <p id="voice-preview-text"></p>
           <button type="button" id="add-transcript">Add to note</button>
           <button type="button" id="discard-transcript">Discard</button>
         </section>
-        <p id="extract-status" role="status"></p>
-        <div id="extract-cards"></div>
-        <details id="raw-json-details" hidden>
-          <summary>Inspect raw response</summary>
-          <pre id="extract-raw"></pre>
-        </details>
       </div>
 
       <div class="entry-tools" role="group" aria-label="Formatting preview">

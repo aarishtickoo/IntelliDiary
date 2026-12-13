@@ -32,12 +32,18 @@
   <div class="app-layout">
     <aside class="sidebar">
       <div class="sidebar-actions">
-        <a href="new-entry.html"><img src="../icons/plus.svg" alt="">New Entry</a>
+        <details class="sidebar-new-entry">
+          <summary><img src="../icons/plus.svg" alt="">New Entry <span aria-hidden="true">⌄</span></summary>
+          <div class="sidebar-entry-types">
+            <a href="new-entry.html?entry_type=one_time">One-time entry</a>
+            <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
+          </div>
+        </details>
       </div>
       <nav class="sidebar-nav" aria-label="Dashboard">
         <ul>
           <li><a href="dashboard.html"><img src="../icons/house.svg" alt="">Home</a></li>
-          <li><a href="#"><img src="../icons/file-text.svg" alt="">Entries</a></li>
+          <li><a href="entries.html"><img src="../icons/file-text.svg" alt="">Entries</a></li>
           <li><a href="items.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/></svg>Things You Liked</a></li>
           <li><a href="recall.html" aria-current="page"><img src="../icons/notebook-pen.svg" alt="">Ask Your Diary</a></li>
           <li><a href="#"><img src="../icons/chart-no-axes-column-increasing.svg" alt="">Insights</a></li>

@@ -1,7 +1,11 @@
 import json
 import sqlite3
+from datetime import date, datetime, timezone
 from pathlib import Path
-from schema import Category, EntryLikedItems, ExtractedLikedItem
+from types import EllipsisType
+from uuid import uuid4
+
+from schema import Category, Entry, EntryLikedItems, EntryType, ExtractedLikedItem
 
 DEFAULT_DB_PATH = Path("intellidiary.db")
 
@@ -33,6 +37,19 @@ class DiaryStore:
                     email TEXT NOT NULL UNIQUE,
                     password_hash TEXT NOT NULL,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS entries (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    user_id INTEGER NOT NULL,
+                    title TEXT NOT NULL,
+                    content TEXT NOT NULL DEFAULT '',
+                    entry_type TEXT NOT NULL DEFAULT 'one_time'
+                        CHECK (entry_type IN ('one_time', 'recurring')),
+                    entry_date TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
                 );
 
                 CREATE TABLE IF NOT EXISTS items (
@@ -68,8 +85,107 @@ class DiaryStore:
 
                 CREATE INDEX IF NOT EXISTS idx_mentions_user_item
                     ON item_mentions (user_id, item_id);
+
+                CREATE INDEX IF NOT EXISTS idx_entries_user_id
+                    ON entries (user_id);
+
                 """
             )
+
+    def create_entry(self, user_id: int, entry: Entry) -> str:
+        entry_id = str(uuid4())
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO entries (
+                    id, user_id, title, content, entry_type, entry_date
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    entry_id,
+                    user_id,
+                    entry.title,
+                    entry.content,
+                    entry.entry_type,
+                    entry.entry_date.isoformat() if entry.entry_date else None,
+                ),
+            )
+        return entry_id
+
+    def get_entry(self, user_id: int, entry_id: str) -> Entry | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM entries WHERE id = ? AND user_id = ?",
+                (entry_id, user_id),
+            ).fetchone()
+
+        if row is None:
+            return None
+        return Entry(**(dict(row) | {"user_id": str(row["user_id"])}))
+
+    def list_entries(self, user_id: int, entry_type: EntryType | None = None) -> list[Entry]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM entries
+                WHERE user_id = ? AND (? IS NULL OR entry_type = ?)
+                ORDER BY updated_at DESC, rowid DESC
+                """,
+                (user_id, entry_type, entry_type),
+            ).fetchall()
+
+        return [Entry(**(dict(row) | {"user_id": str(row["user_id"])})) for row in rows]
+
+    def edit_entry(
+        self,
+        user_id: int,
+        entry_id: str,
+        *,
+        title: str | None = None,
+        content: str | None = None,
+        entry_type: EntryType | None = None,
+        entry_date: date | None | EllipsisType = ...,
+    ) -> bool:
+        """Apply the supplied fields. Pass entry_date=None to clear the date."""
+        changes: dict[str, str | None] = {}
+        if title is not None:
+            changes["title"] = Entry(title=title).title
+        if content is not None:
+            changes["content"] = content
+        if entry_type is not None:
+            changes["entry_type"] = entry_type
+        if not isinstance(entry_date, EllipsisType):
+            changes["entry_date"] = entry_date.isoformat() if entry_date is not None else None
+
+        with self._connect() as conn:
+            if not changes:
+                return conn.execute(
+                    "SELECT 1 FROM entries WHERE id = ? AND user_id = ?",
+                    (entry_id, user_id),
+                ).fetchone() is not None
+
+            assignments = ", ".join(f"{column} = ?" for column in changes)
+            cursor = conn.execute(
+                f"""
+                UPDATE entries SET {assignments}, updated_at = MAX(updated_at, ?)
+                WHERE id = ? AND user_id = ?
+                """,
+                (*changes.values(), self._entry_timestamp(), entry_id, user_id),
+            )
+            return cursor.rowcount == 1
+
+    def delete_entry(self, user_id: int, entry_id: str) -> bool:
+        with self._connect() as conn:
+            cursor = conn.execute(
+                "DELETE FROM entries WHERE id = ? AND user_id = ?",
+                (entry_id, user_id),
+            )
+            return cursor.rowcount == 1
+
+    @staticmethod
+    def _entry_timestamp() -> str:
+        return datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" ", timespec="microseconds")
 
     def search_existing_items(
         self,
@@ -246,3 +362,4 @@ class DiaryStore:
             "sub_tags": json.loads(row["sub_tags_json"]),
             "needs_review": bool(row["needs_review"]),
         }
+    

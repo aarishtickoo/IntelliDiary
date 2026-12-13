@@ -6,6 +6,7 @@
   <script src="../js/shared/require-session.js"></script>
   <script src="../js/shared/theme.js"></script>
   <script type="module" src="../js/shared/profile.js"></script>
+  <script type="module" src="../js/pages/dashboard.js"></script>
   <link rel="stylesheet" href="../css/dashboard.css">
   <title>IntelliDiary</title>
 </head>
@@ -34,12 +35,18 @@
   <div class="app-layout">
     <aside class="sidebar">
       <div class="sidebar-actions">
-        <a href="new-entry.html"><img src="../icons/plus.svg" alt="">New Entry</a>
+        <details class="sidebar-new-entry">
+          <summary><img src="../icons/plus.svg" alt="">New Entry <span aria-hidden="true">⌄</span></summary>
+          <div class="sidebar-entry-types">
+            <a href="new-entry.html?entry_type=one_time">One-time entry</a>
+            <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
+          </div>
+        </details>
       </div>
       <nav class="sidebar-nav" aria-label="Dashboard">
         <ul>
           <li><a href="dashboard.html" aria-current="page"><img src="../icons/house.svg" alt="">Home</a></li>
-          <li><a href="#"><img src="../icons/file-text.svg" alt="">Entries</a></li>
+          <li><a href="entries.html"><img src="../icons/file-text.svg" alt="">Entries</a></li>
           <li>
             <a href="items.html">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -132,56 +139,22 @@
           </div>
         </li>
       </ul>
+    </section>
     <section id="recent-entries">
       <h2 id="recent-heading">Recent Entries</h2>
+      <a class="recent-view-all" href="entries.html">View all entries</a>
+      <p id="recent-entry-status" role="status">Loading entries…</p>
       <div class="entry-table-wrap">
         <table class="entry-table" aria-labelledby="recent-heading">
           <thead>
             <tr>
               <th scope="col">Name</th>
-              <th scope="col">Area</th>
+              <th scope="col">Type</th>
               <th scope="col">Words</th>
-              <th scope="col">Last edited <span class="entry-sort" aria-hidden="true">⌃<br>⌄</span></th>
-              <th scope="col" aria-label="Row options"></th>
+              <th scope="col">Last edited</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td><span class="entry-name"><img src="../icons/file-text.svg" alt="">Project milestone and next steps</span></td>
-              <td><span class="area-tag">Work</span></td>
-              <td>482 words</td>
-              <td>Today, 6:42 PM</td>
-              <td class="entry-options"><span aria-hidden="true">···</span></td>
-            </tr>
-            <tr>
-              <td><span class="entry-name"><img src="../icons/file-text.svg" alt="">Gym session and weekly progress</span></td>
-              <td><span class="area-tag">Health</span></td>
-              <td>196 words</td>
-              <td>Today, 7:15 AM</td>
-              <td class="entry-options"><span aria-hidden="true">···</span></td>
-            </tr>
-            <tr>
-              <td><span class="entry-name"><img src="../icons/file-text.svg" alt="">Felt more focused and calm today</span></td>
-              <td><span class="area-tag">Wellbeing</span></td>
-              <td>318 words</td>
-              <td>Yesterday, 10:28 PM</td>
-              <td class="entry-options"><span aria-hidden="true">···</span></td>
-            </tr>
-            <tr>
-              <td><span class="entry-name"><img src="../icons/file-text.svg" alt="">Reading habit — Week 2</span></td>
-              <td><span class="area-tag">Learning</span></td>
-              <td>276 words</td>
-              <td>Oct 10, 9:14 PM</td>
-              <td class="entry-options"><span aria-hidden="true">···</span></td>
-            </tr>
-            <tr>
-              <td><span class="entry-name"><img src="../icons/file-text.svg" alt="">Plans for the next quarter</span></td>
-              <td><span class="area-tag">Life &amp; Planning</span></td>
-              <td>487 words</td>
-              <td>Oct 9, 11:03 PM</td>
-              <td class="entry-options"><span aria-hidden="true">···</span></td>
-            </tr>
-          </tbody>
+          <tbody id="recent-entry-list"></tbody>
         </table>
       </div>
     </section>

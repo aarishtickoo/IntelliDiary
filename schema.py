@@ -1,8 +1,20 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 Category = Literal["place", "food", "movie", "song", "book", "other"]
+EntryType = Literal["one_time", "recurring"]
+
+
+class Entry(BaseModel):
+    id: str | None = None
+    user_id: str | None = None
+    title: str = Field(..., min_length=1)
+    content: str = ""
+    entry_type: EntryType = "one_time"
+    entry_date: date | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class ExtractedLikedItem(BaseModel):

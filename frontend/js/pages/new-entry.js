@@ -1,30 +1,35 @@
 import { initVoiceInput } from "../shared/voice.js";
+import { api, entryTypeNames } from "../shared/entry-api.js";
 
 const writing = document.getElementById("entry-text");
 const wordCount = document.getElementById("entry-word-count");
-const saveButton = document.getElementById("save-and-extract");
-const extractStatus = document.getElementById("extract-status");
-const extractCards = document.getElementById("extract-cards");
-const rawDetails = document.getElementById("raw-json-details");
-const rawResponse = document.getElementById("extract-raw");
+const extractButton = document.getElementById("save-and-extract");
+const persistButton = document.getElementById("save-entry");
+const persistStatus = document.getElementById("save-entry-status");
+const titleInput = document.querySelector(".entry-title");
 const entryDate = new Date().toISOString().slice(0, 10);
+const params = new URLSearchParams(window.location.search);
+const requestedType = params.get("entry_type");
+const editId = params.get("id");
+const editPath = editId ? `/api/entries/${encodeURIComponent(editId)}` : null;
+const editType = document.getElementById("edit-entry-type");
+const editDate = document.getElementById("edit-entry-date");
+const entryOptions = document.getElementById("entry-edit-options");
+const entryType = requestedType === "recurring" ? "recurring" : "one_time";
+let originalEntry;
 
-async function api(path, options) {
-  const token = localStorage.getItem("id_token");
-  if (!token) {
-    window.location.replace("/static/html/authentication.html");
-    throw new Error("Sign in to continue.");
-  }
-
-  const headers = { Authorization: `Bearer ${token}` };
-  if (!(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
-  const response = await fetch(path, { ...options, headers });
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(data?.detail || (data ? JSON.stringify(data) : `Request failed (${response.status}).`));
-  }
-  return data;
+if (!editPath) {
+  editType.value = entryType;
+  editDate.value = entryDate;
+  entryOptions.hidden = false;
+  const updateSaveLabel = () => {
+    if (originalEntry) return;
+    persistButton.textContent = editType.value === "one_time" && !requestedType
+      ? "Save entry"
+      : `Save ${entryTypeNames[editType.value].toLowerCase()} entry`;
+  };
+  editType.addEventListener("change", updateSaveLabel);
+  updateSaveLabel();
 }
 
 function updateWordCount() {
@@ -32,78 +37,107 @@ function updateWordCount() {
   wordCount.textContent = `${count} ${count === 1 ? "word" : "words"}`;
 }
 
-function addText(parent, tag, text, className) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = text;
-  parent.append(element);
-  return element;
+async function loadEntryForEditing() {
+  const microphone = document.getElementById("record-voice");
+  const cancel = document.getElementById("cancel-entry-edit");
+  document.title = "Edit Entry · IntelliDiary";
+  document.querySelector(".entry-canvas").setAttribute("aria-label", "Edit journal entry");
+  document.querySelector(".sidebar-new-entry summary").removeAttribute("aria-current");
+  document.querySelector('.sidebar-nav a[href="entries.html"]').setAttribute("aria-current", "page");
+  persistButton.textContent = "Save changes";
+  cancel.href = `entries.html?id=${encodeURIComponent(editId)}`;
+  cancel.hidden = false;
+  persistButton.disabled = extractButton.disabled = microphone.disabled = true;
+  titleInput.readOnly = writing.readOnly = true;
+  persistStatus.textContent = "Loading entry…";
+
+  try {
+    originalEntry = await api(editPath);
+    titleInput.value = originalEntry.title;
+    writing.value = originalEntry.content;
+    editType.value = originalEntry.entry_type;
+    editDate.value = originalEntry.entry_date || "";
+    entryOptions.hidden = false;
+    persistButton.disabled = extractButton.disabled = microphone.disabled = false;
+    titleInput.readOnly = writing.readOnly = false;
+    persistStatus.textContent = "";
+    updateWordCount();
+  } catch (error) {
+    persistStatus.classList.add("entry-error");
+    persistStatus.textContent = `Could not load entry. ${error.message}`;
+  }
 }
 
-function renderExtraction(data) {
-  rawResponse.textContent = JSON.stringify(data, null, 2);
-  rawDetails.hidden = false;
+async function saveEntry({ extract = false } = {}) {
+  if (persistButton.disabled || extractButton.disabled) return;
+  const title = titleInput.value.trim();
+  const content = writing.value;
+  persistStatus.classList.remove("entry-error");
 
-  const items = data.extracted?.items || [];
-  if (!items.length) {
-    addText(extractCards, "p", "No liked items stood out in this note.", "entry-result-meta");
+  if (!title) {
+    persistStatus.textContent = "Enter a title to save this entry.";
+    titleInput.focus();
     return;
   }
-
-  for (const item of items) {
-    const card = addText(extractCards, "article", "", "entry-result");
-    addText(card, "h2", item.name);
-    const badges = addText(card, "p", "", "entry-result-badges");
-    addText(badges, "span", item.category);
-    addText(badges, "span", data.persistence?.[item.canonical_name] || "saved");
-    if (item.needs_review) addText(badges, "span", "Needs review", "entry-result-review");
-    addText(card, "p", item.liked_summary);
-    if (item.quote) addText(card, "blockquote", `“${item.quote}”`);
-
-    const tags = (item.sub_tags || []).map(tag => `#${tag}`);
-    const meta = item.visit_date ? [`Date: ${item.visit_date}`, ...tags] : tags;
-    if (meta.length) addText(card, "p", meta.join(" · "), "entry-result-meta");
-  }
-}
-
-async function extractEntry() {
-  if (saveButton.disabled) return;
-
-  const text = writing.value.trim();
-  if (!text) {
+  if (extract && !content.trim()) {
+    persistStatus.textContent = "Write something before saving and extracting.";
     writing.focus();
     return;
   }
 
-  saveButton.disabled = true;
-  extractStatus.classList.remove("entry-error");
-  extractStatus.textContent = "Reading note...";
-  extractCards.replaceChildren();
-  rawDetails.hidden = true;
-  rawDetails.open = false;
-  rawResponse.textContent = "";
+  persistButton.disabled = extractButton.disabled = true;
+  persistStatus.textContent = "Saving entry…";
+  let savedEntry;
 
   try {
-    const data = await api("/api/entries/extract", {
-      method: "POST",
-      body: JSON.stringify({
-        entry_id: `note-${Date.now()}`,
-        entry_date: entryDate || null,
-        text
-      })
+    const values = { title, content, entry_type: editType.value, entry_date: editDate.value || null };
+    if (originalEntry && titleInput.value === originalEntry.title) values.title = originalEntry.title;
+    const payload = originalEntry
+      ? Object.fromEntries(Object.entries(values).filter(([field, value]) => value !== originalEntry[field]))
+      : values;
+    const path = originalEntry ? `/api/entries/${encodeURIComponent(originalEntry.id)}` : "/api/entries";
+    savedEntry = await api(path, {
+      method: originalEntry ? "PATCH" : "POST",
+      body: JSON.stringify(payload)
     });
-    renderExtraction(data);
-    extractStatus.textContent = "Saved";
+    originalEntry = savedEntry;
+
+    if (extract) {
+      persistStatus.textContent = "Entry saved. Extracting liked items…";
+      await api("/api/entries/extract", {
+        method: "POST",
+        body: JSON.stringify({
+          entry_id: savedEntry.id,
+          entry_date: savedEntry.entry_date,
+          text: savedEntry.content.trim()
+        })
+      });
+    }
+
+    window.location.replace(`entries.html?id=${encodeURIComponent(savedEntry.id)}`);
   } catch (error) {
-    extractStatus.classList.add("entry-error");
-    extractStatus.textContent = error.message;
-  } finally {
-    saveButton.disabled = false;
+    persistStatus.classList.add("entry-error");
+    if (savedEntry) {
+      persistStatus.textContent = `Entry saved, but extraction failed. ${error.message}`;
+      const url = new URL(window.location.href);
+      url.searchParams.set("id", savedEntry.id);
+      window.history.replaceState(null, "", url);
+      const back = document.getElementById("cancel-entry-edit");
+      back.href = `entries.html?id=${encodeURIComponent(savedEntry.id)}`;
+      back.textContent = "View entry";
+      back.hidden = false;
+      persistButton.textContent = "Save changes";
+    } else {
+      persistStatus.textContent = `Could not save entry. ${error.message}`;
+    }
+    persistButton.disabled = extractButton.disabled = false;
   }
 }
 
 writing.addEventListener("input", updateWordCount);
 window.addEventListener("pageshow", updateWordCount);
-saveButton.addEventListener("click", extractEntry);
+extractButton.addEventListener("click", () => saveEntry({ extract: true }));
+persistButton.addEventListener("click", () => saveEntry());
 updateWordCount();
 initVoiceInput({ writing, api });
+if (editPath) loadEntryForEditing();

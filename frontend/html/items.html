@@ -64,12 +64,18 @@
   <div class="app-layout">
     <aside class="sidebar">
       <div class="sidebar-actions">
-        <a href="new-entry.html"><img src="../icons/plus.svg" alt="">New Entry</a>
+        <details class="sidebar-new-entry">
+          <summary><img src="../icons/plus.svg" alt="">New Entry <span aria-hidden="true">⌄</span></summary>
+          <div class="sidebar-entry-types">
+            <a href="new-entry.html?entry_type=one_time">One-time entry</a>
+            <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
+          </div>
+        </details>
       </div>
       <nav class="sidebar-nav" aria-label="Dashboard">
         <ul>
           <li><a href="dashboard.html"><img src="../icons/house.svg" alt="">Home</a></li>
-          <li><a href="#"><img src="../icons/file-text.svg" alt="">Entries</a></li>
+          <li><a href="entries.html"><img src="../icons/file-text.svg" alt="">Entries</a></li>
           <li>
             <a href="items.html" aria-current="page">
               <svg width="20" height="20" class="items-icon" aria-hidden="true"><use href="#item-icon-other"/></svg>

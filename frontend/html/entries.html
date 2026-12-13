@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entries · IntelliDiary</title>
+  <script src="../js/shared/require-session.js"></script>
+  <script src="../js/shared/theme.js"></script>
+  <script type="module" src="../js/shared/profile.js"></script>
+  <script type="module" src="../js/pages/entries.js"></script>
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/entries.css">
+</head>
+<body class="entries-page">
+  <header class="topbar">
+    <div class="brand">
+      <img src="../icons/intellidiary-favicon.svg" alt="">
+      <span>IntelliDiary</span>
+    </div>
+    <div class="search">
+      <img src="../icons/search.svg" alt="">
+      <input type="search" placeholder="Search your entries, areas or notes..." aria-label="Search">
+      <kbd>⌘ K</kbd>
+    </div>
+    <div class="user-controls">
+      <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle>
+        <img src="../icons/sun.svg" alt="">
+      </button>
+      <button class="icon-button" aria-label="Notifications">
+        <img src="../icons/bell.svg" alt="">
+      </button>
+      <button type="button" class="profile-button" aria-label="User profile" data-profile-toggle>A</button>
+    </div>
+  </header>
+
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-actions">
+        <details class="sidebar-new-entry">
+          <summary><img src="../icons/plus.svg" alt="">New Entry <span aria-hidden="true">⌄</span></summary>
+          <div class="sidebar-entry-types">
+            <a href="new-entry.html?entry_type=one_time">One-time entry</a>
+            <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
+          </div>
+        </details>
+      </div>
+      <nav class="sidebar-nav" aria-label="Dashboard">
+        <ul>
+          <li><a href="dashboard.html"><img src="../icons/house.svg" alt="">Home</a></li>
+          <li><a href="entries.html" aria-current="page"><img src="../icons/file-text.svg" alt="">Entries</a></li>
+          <li>
+            <a href="items.html">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/>
+              </svg>
+              Things You Liked
+            </a>
+          </li>
+          <li><a href="recall.html"><img src="../icons/notebook-pen.svg" alt="">Ask Your Diary</a></li>
+          <li><a href="#"><img src="../icons/chart-no-axes-column-increasing.svg" alt="">Insights</a></li>
+          <li><a href="#"><img src="../icons/search.svg" alt="">Search</a></li>
+        </ul>
+        <hr>
+        <ul>
+          <li><a href="#"><img src="../icons/layers.svg" alt="">Areas</a></li>
+          <li><a href="#"><img src="../icons/layout-grid.svg" alt="">Templates</a></li>
+          <li><a href="#"><img src="../icons/notebook-pen.svg" alt="">Notes</a></li>
+          <li><a href="#"><img src="../icons/archive.svg" alt="">Archive</a></li>
+        </ul>
+      </nav>
+      <footer class="sidebar-footer">
+        <a href="#"><img src="../icons/settings.svg" alt="">Settings</a>
+      </footer>
+    </aside>
+
+    <main class="entries-workspace">
+      <section class="entries-panel" aria-labelledby="entries-heading">
+        <header class="entries-heading">
+          <div>
+            <h1 id="entries-heading">All entries</h1>
+            <p>A long-form space for ideas, learning and evolving thoughts.</p>
+          </div>
+        </header>
+        <div id="entry-filters" class="entry-filters" role="group" aria-label="Filter entries">
+          <button type="button" data-filter="" aria-pressed="true">All</button>
+          <button type="button" data-filter="one_time" aria-pressed="false">One-time</button>
+          <button type="button" data-filter="recurring" aria-pressed="false">Recurring</button>
+        </div>
+        <p id="entry-list-status" role="status">Loading entries…</p>
+        <div id="entry-list" class="entry-list"></div>
+      </section>
+      <section class="entry-detail" aria-label="Entry details">
+        <p id="entry-detail-status" role="status"></p>
+        <article id="entry-record" hidden>
+          <header class="entry-record-header">
+            <span id="record-type" class="entry-type-tag"></span>
+            <div class="record-actions">
+              <button type="button" class="record-extract" id="extract-entry">Extract</button>
+              <button type="button" id="edit-entry">Edit</button>
+              <details class="entries-menu">
+                <summary aria-label="More entry actions">···</summary>
+                <div>
+                  <button type="button" id="change-entry-type"></button>
+                  <button type="button" id="delete-entry">Delete entry</button>
+                </div>
+              </details>
+            </div>
+          </header>
+          <h2 id="record-title"></h2>
+          <p id="record-dates" class="entry-meta"></p>
+          <div id="record-content" class="record-content"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+</body>
+</html>
