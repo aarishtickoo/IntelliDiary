@@ -7,7 +7,7 @@
   <script src="../js/shared/require-session.js"></script>
   <script src="../js/shared/theme.js"></script>
   <script type="module" src="../js/shared/profile.js"></script>
-  <script type="module" src="../js/pages/recall.js"></script>
+  <script type="module" src="../js/pages/recall.js?v=rag"></script>
   <link rel="icon" type="image/svg+xml" href="../icons/intellidiary-favicon.svg">
   <link rel="stylesheet" href="../css/dashboard.css">
   <link rel="stylesheet" href="../css/recall.css">
@@ -18,11 +18,11 @@
       <img src="../icons/intellidiary-favicon.svg" alt="">
       <span>IntelliDiary</span>
     </div>
-    <div class="search">
+    <form class="search" action="/frontend/html/entries.html" method="get" role="search">
       <img src="../icons/search.svg" alt="">
-      <input type="search" placeholder="Search your entries, areas or notes..." aria-label="Search" disabled>
+      <input type="search" name="q" placeholder="Search your entries..." aria-label="Search entries" required pattern=".*\S.*">
       <kbd>⌘ K</kbd>
-    </div>
+    </form>
     <div class="user-controls">
       <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle><img src="../icons/sun.svg" alt=""></button>
       <button type="button" class="icon-button" aria-label="Notifications" disabled><img src="../icons/bell.svg" alt=""></button>
@@ -88,7 +88,7 @@
       </section>
 
       <form class="recall-form" id="recall-form">
-        <input type="text" id="recall-question" aria-label="Ask a question about your diary" placeholder="Ask a question about your diary…" required>
+        <input type="text" id="recall-question" aria-label="Ask a question about your diary" placeholder="Ask a question about your diary…" required pattern=".*\S.*">
         <button type="submit" id="recall-send" aria-label="Send question">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>
         </button>

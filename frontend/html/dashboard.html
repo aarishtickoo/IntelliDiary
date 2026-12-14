@@ -16,11 +16,11 @@
       <img src="../icons/intellidiary-favicon.svg" alt="">
       <span>IntelliDiary</span>
     </div>
-    <div class="search">
+    <form class="search" action="/frontend/html/entries.html" method="get" role="search">
       <img src="../icons/search.svg" alt="">
-      <input type="search" placeholder="Search your entries, areas or notes..." aria-label="Search">
+      <input type="search" name="q" placeholder="Search your entries..." aria-label="Search entries" required pattern=".*\S.*">
       <kbd>⌘ K</kbd>
-    </div>
+    </form>
     <div class="user-controls">
       <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle>
         <img src="../icons/sun.svg" alt="">

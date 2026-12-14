@@ -1,7 +1,7 @@
 export async function api(path, options = {}) {
   const token = localStorage.getItem("id_token");
   if (!token) {
-    window.location.replace("/static/html/authentication.html");
+    window.location.replace("/frontend/html/authentication.html");
     throw new Error("Sign in to continue.");
   }
 

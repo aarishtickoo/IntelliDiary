@@ -62,7 +62,7 @@ async function submitQuestion(value) {
 
   const token = localStorage.getItem("id_token");
   if (!token) {
-    window.location.replace("/static/html/authentication.html");
+    window.location.replace("/frontend/html/authentication.html");
     return;
   }
 
@@ -74,7 +74,7 @@ async function submitQuestion(value) {
   reply.body.setAttribute("aria-live", "polite");
 
   try {
-    const response = await fetch("/api/recall", {
+    const response = await fetch("/api/recall/rag", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -83,12 +83,17 @@ async function submitQuestion(value) {
       body: JSON.stringify({ question })
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(data?.detail || `Request failed (${response.status}).`);
-    if (typeof data?.answer !== "string") throw new Error("The server returned an unexpected response.");
+    if (!response.ok) {
+      const detail = typeof data?.detail === "string" ? data.detail : "Please try again.";
+      throw new Error(response.status === 401 ? "Please sign in again." : detail);
+    }
+    if (typeof data?.answer !== "string" || !data.answer.trim()) {
+      throw new Error("The server did not return an answer. Please try again.");
+    }
     reply.body.textContent = data.answer;
   } catch (error) {
     reply.body.classList.add("recall-error");
-    reply.body.textContent = `Could not complete recall: ${error.message}`;
+    reply.body.textContent = `Could not get an answer. ${error.message}`;
   } finally {
     updateTime(reply.time);
     setAwaitingResponse(false);

@@ -1,7 +1,7 @@
 (() => {
   function requireSession() {
     if (!localStorage.getItem("id_token")) {
-      window.location.replace("/static/html/authentication.html");
+      window.location.replace("/frontend/html/authentication.html");
     }
   }
 

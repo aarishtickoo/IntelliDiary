@@ -49,6 +49,6 @@ if (profileButton) {
   signOut.addEventListener("click", () => {
     localStorage.removeItem("id_token");
     localStorage.removeItem("id_email");
-    window.location.replace("/static/html/authentication.html");
+    window.location.replace("/frontend/html/authentication.html");
   });
 }

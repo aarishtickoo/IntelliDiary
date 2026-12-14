@@ -1,34 +1,88 @@
 from __future__ import annotations
 
+import logging
+from contextlib import nullcontext
+from datetime import date
+from types import EllipsisType
 from typing import Any
 
+import numpy as np
+from psycopg import Connection
+from psycopg.rows import DictRow
+
 from extractor import DiaryExtractor
-from recall import DiaryRecallAgent
-from schema import Category
-from store import DiaryStore
+from schema import Entry, EntryType
+from semantic_search import EMBEDDING_MODEL_NAME, get_semantic_search
+from store import EMBEDDING_DIMENSIONS, DiaryStore
+
+logger = logging.getLogger(__name__)
 
 
-def items_to_recall_records(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-    for item in items:
-        mentions = item.get("mentions") or []
-        visit_dates = sorted({m["visit_date"] for m in mentions if m.get("visit_date")})
-        quotes = [m["quote"] for m in mentions if m.get("quote")]
-        records.append(
-            {
-                "id": item.get("id"),
-                "category": item.get("category"),
-                "name": item.get("name"),
-                "canonical_name": item.get("canonical_name"),
-                "liked_summary": item.get("liked_summary", ""),
-                "sub_tags": item.get("sub_tags") or [],
-                "visit_count": len(mentions),
-                "visit_dates": visit_dates,
-                "latest_visit_date": visit_dates[-1] if visit_dates else None,
-                "quotes": quotes,
-            }
+class EntryEmbeddingError(RuntimeError):
+    """Embedding generation or persistence failed."""
+
+
+def _embed_text(text: str) -> np.ndarray:
+    try:
+        embedding = get_semantic_search().embed(text)
+        if embedding.shape != (EMBEDDING_DIMENSIONS,) or not np.isclose(np.linalg.norm(embedding), 1.0):
+            raise ValueError("Unexpected embedding dimensions or norm")
+        return embedding
+    except Exception as exc:
+        logger.error("Entry embedding generation failed (%s)", type(exc).__name__)
+        raise EntryEmbeddingError("Could not generate the entry embedding.") from None
+
+
+def create_entry_for_user(
+    store: DiaryStore, user_id: int, entry: Entry, *, connection: Connection[DictRow] | None = None
+) -> Entry:
+    embedding = _embed_text(entry.content)
+    with (nullcontext(connection) if connection is not None else store._connect()) as conn:
+        entry_id = store.create_entry(user_id, entry, connection=conn)
+        if not store.upsert_entry_embedding(user_id, entry_id, embedding, EMBEDDING_MODEL_NAME, connection=conn):
+            raise EntryEmbeddingError("Could not store the entry embedding.")
+        saved_entry = store.get_entry(user_id, entry_id, connection=conn)
+        if saved_entry is None:
+            raise EntryEmbeddingError("Could not retrieve the saved entry.")
+        return saved_entry
+
+
+def edit_entry_for_user(
+    store: DiaryStore,
+    user_id: int,
+    entry_id: str,
+    *,
+    title: str | None = None,
+    content: str | None = None,
+    entry_type: EntryType | None = None,
+    entry_date: date | None | EllipsisType = ...,
+) -> Entry | None:
+    with store._connect() as conn:
+        # Serialize content comparison and vector replacement with other edits.
+        entry = store.get_entry(user_id, entry_id, connection=conn, for_update=True)
+        if entry is None:
+            return None
+
+        embedding = None
+        if content is not None and content != entry.content:
+            embedding = _embed_text(content)
+
+        store.edit_entry(
+            user_id, entry_id, title=title, content=content, entry_type=entry_type,
+            entry_date=entry_date, connection=conn,
         )
-    return records
+        if embedding is not None and not store.upsert_entry_embedding(
+            user_id, entry_id, embedding, EMBEDDING_MODEL_NAME, connection=conn,
+        ):
+            raise EntryEmbeddingError("Could not store the entry embedding.")
+        return store.get_entry(user_id, entry_id, connection=conn)
+
+
+def search_entries_for_user(
+    store: DiaryStore, user_id: int, query: str, top_k: int = 5
+) -> list[tuple[Entry, float]]:
+    embedding = _embed_text(query)
+    return store.search_similar_entries(user_id, embedding, EMBEDDING_MODEL_NAME, limit=top_k)
 
 
 def extract_entry_for_user(
@@ -53,22 +107,3 @@ def extract_entry_for_user(
         "extracted": result.model_dump(mode="json"),
         "persistence": persistence,
     }
-
-
-def recall_for_user(
-    store: DiaryStore,
-    user_id: int,
-    question: str,
-    category: Category | None = None,
-    start_date: str | None = None,
-    end_date: str | None = None,
-) -> str:
-    items = store.list_items(user_id=user_id)
-    records = items_to_recall_records(items)
-    agent = DiaryRecallAgent(records=records)
-    return agent.answer(
-        question=question,
-        category=category,
-        start_date=start_date,
-        end_date=end_date,
-    )

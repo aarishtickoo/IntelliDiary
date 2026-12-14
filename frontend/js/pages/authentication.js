@@ -1,5 +1,5 @@
 (() => {
-  const dashboardUrl = "/static/html/dashboard.html";
+  const dashboardUrl = "/frontend/html/dashboard.html";
 
   if (localStorage.getItem("id_token")) {
     window.location.replace(dashboardUrl);

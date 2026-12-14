@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>IntelliDiary — Quiet Notes & Recall</title>
-  <script src="/static/js/shared/theme.js"></script>
-  <script defer src="/static/js/pages/authentication.js"></script>
+  <script src="/frontend/js/shared/theme.js"></script>
+  <script defer src="/frontend/js/pages/authentication.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const password = document.getElementById('password');
@@ -14,13 +14,13 @@
       toggle.addEventListener('click', () => {
         const isHidden = password.type === 'password';
         password.type = isHidden ? 'text' : 'password';
-        eye.src = `/static/icons/${isHidden ? 'eye' : 'eye-off'}.svg`;
+        eye.src = `/frontend/icons/${isHidden ? 'eye' : 'eye-off'}.svg`;
         toggle.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
       });
     });
   </script>
-  <link rel="icon" type="image/svg+xml" href="/static/icons/intellidiary-favicon.svg" />
-  <link rel="stylesheet" href="/static/css/common.css" />
+  <link rel="icon" type="image/svg+xml" href="/frontend/icons/intellidiary-favicon.svg" />
+  <link rel="stylesheet" href="/frontend/css/common.css" />
 </head>
 <body class="authentication-page">
   <div class="container">
@@ -38,7 +38,7 @@
 
     <section id="auth-section" class="auth-panel">
       <div class="auth-brand">
-        <img src="/static/icons/intellidiary-favicon.svg"
+        <img src="/frontend/icons/intellidiary-favicon.svg"
             alt="IntelliDiary logo"
             class="auth-logo" />
         <span>IntelliDiary</span>
@@ -47,17 +47,17 @@
       <p class="auth-subtitle">Sign in to keep writing and retrieving diamonds.</p>
       <div class="social-login">
         <button type="button" class="social-button">
-          <img src="/static/icons/google.svg" alt="" />
+          <img src="/frontend/icons/google.svg" alt="" />
           <span>Continue with Google</span>
         </button>
 
         <button type="button" class="social-button">
-          <img src="/static/icons/microsoft.svg" alt="" />
+          <img src="/frontend/icons/microsoft.svg" alt="" />
           <span>Continue with Microsoft</span>
         </button>
 
         <button type="button" class="social-button">
-          <img src="/static/icons/apple.svg" alt="" />
+          <img src="/frontend/icons/apple.svg" alt="" />
           <span>Continue with Apple</span>
         </button>
       </div>
@@ -73,7 +73,7 @@
         <div class="password-wrapper">
           <input id="password" type="password">
           <button type="button" id="toggle-password" aria-label="Show password">
-            <img id="password-eye" src="/static/icons/eye-off.svg" alt="">
+            <img id="password-eye" src="/frontend/icons/eye-off.svg" alt="">
           </button>
         </div>
 

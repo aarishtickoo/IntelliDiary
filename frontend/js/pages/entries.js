@@ -8,8 +8,17 @@ const filters = document.querySelectorAll("[data-filter]");
 const changeTypeButton = document.getElementById("change-entry-type");
 const extractButton = document.getElementById("extract-entry");
 const workspace = document.querySelector(".entries-workspace");
+const params = new URLSearchParams(window.location.search);
+const searchQuery = params.get("q")?.trim() || "";
+
+if (searchQuery) {
+  document.querySelector(".search input").value = searchQuery;
+  document.getElementById("entry-search-summary").hidden = false;
+  document.getElementById("entry-search-query").textContent = `Results for “${searchQuery}”`;
+}
 
 let entries = [];
+const similarityByEntry = new Map();
 let filter = "";
 let selectedId = null;
 let selected = null;
@@ -42,7 +51,13 @@ function renderList() {
 
   const visible = filteredEntries();
   list.replaceChildren();
-  listStatus.textContent = visible.length ? "" : "No entries to show.";
+  if (searchQuery) {
+    listStatus.textContent = visible.length
+      ? `${visible.length} ${visible.length === 1 ? "result" : "results"}`
+      : "No matching entries. 0 results.";
+  } else {
+    listStatus.textContent = visible.length ? "" : "No entries to show.";
+  }
 
   for (const entry of visible) {
     const card = document.createElement("button");
@@ -65,7 +80,10 @@ function renderList() {
     const copy = addText(card, "span", "", "entry-list-copy");
     addText(copy, "strong", entry.title);
     addText(copy, "span", entry.content.trim() || "No content", "entry-list-preview");
-    addText(copy, "span", `Updated ${formatEntryDate(entry.updated_at)}`, "entry-meta");
+    const similarity = searchQuery ? similarityByEntry.get(entry.id) : undefined;
+    const updated = `Updated ${formatEntryDate(entry.updated_at)}`;
+    const score = Number.isFinite(similarity) ? ` · Similarity ${similarity.toFixed(3)}` : "";
+    addText(copy, "span", updated + score, "entry-meta");
     addText(card, "span", entryTypeNames[entry.entry_type], "entry-type-tag");
     list.append(card);
   }
@@ -95,7 +113,7 @@ async function selectEntry(id) {
   if (id) url.searchParams.set("id", id);
   else url.searchParams.delete("id");
   window.history.replaceState(null, "", url);
-  detailStatus.textContent = id ? "Loading entry…" : "Select or create an entry.";
+  detailStatus.textContent = id ? "Loading entry…" : searchQuery ? "" : "Select or create an entry.";
   if (!id) return;
 
   try {
@@ -111,7 +129,7 @@ async function selectEntry(id) {
 
 function showUpdatedEntry(entry) {
   entries = entries.map(item => item.id === entry.id ? entry : item);
-  entries.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  if (!searchQuery) entries.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   if (filter && entry.entry_type !== filter) filter = "";
   selected = entry;
   renderList();
@@ -157,7 +175,9 @@ workspace.addEventListener("keydown", event => {
 });
 
 document.getElementById("edit-entry").addEventListener("click", () => {
-  window.location.assign(`new-entry.html?id=${encodeURIComponent(selected.id)}`);
+  const editorParams = new URLSearchParams({ id: selected.id });
+  if (searchQuery) editorParams.set("q", searchQuery);
+  window.location.assign(`new-entry.html?${editorParams}`);
 });
 
 extractButton.addEventListener("click", async () => {
@@ -219,14 +239,26 @@ for (const button of filters) {
 
 async function loadEntries() {
   for (const button of filters) button.disabled = true;
+  if (searchQuery) listStatus.textContent = "Searching entries…";
   try {
-    entries = await api("/api/entries");
-    const id = new URLSearchParams(window.location.search).get("id");
-    await selectEntry(id || entries[0]?.id || null);
+    if (searchQuery) {
+      const query = new URLSearchParams({ q: searchQuery, top_k: "5" });
+      const matches = await api(`/api/entries/search?${query}`);
+      similarityByEntry.clear();
+      for (const { entry, similarity } of matches) similarityByEntry.set(entry.id, similarity);
+      entries = matches.map(match => match.entry);
+    } else {
+      entries = await api("/api/entries");
+    }
+    const id = params.get("id");
+    const requestedEntry = id && (!searchQuery || entries.some(entry => entry.id === id)) ? id : null;
+    await selectEntry(requestedEntry || entries[0]?.id || null);
   } catch (error) {
-    listStatus.textContent = `Could not load entries. ${error.message}`;
+    listStatus.textContent = searchQuery
+      ? `Could not search entries. ${error.message}`
+      : `Could not load entries. ${error.message}`;
   } finally {
-    for (const button of filters) button.disabled = false;
+    for (const button of filters) button.disabled = !entries.length;
   }
 }
 

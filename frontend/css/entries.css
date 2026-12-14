@@ -76,6 +76,26 @@
   margin: 25px 0 18px;
 }
 
+.entry-search-summary:not([hidden]) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.entry-search-summary p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--entries-green);
+  font-weight: 600;
+}
+
+.entry-search-summary a {
+  flex: none;
+  color: var(--entries-green);
+}
+
 .entries-workspace button,
 .entries-menu summary {
   padding: 8px 12px;

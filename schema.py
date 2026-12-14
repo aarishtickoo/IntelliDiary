@@ -67,4 +67,3 @@ class EntryLikedItems(BaseModel):
         description="False when an entry has no liked items (e.g., purely negative/neutral)",
     )
     items: list[ExtractedLikedItem] = Field(default_factory=list)
- 

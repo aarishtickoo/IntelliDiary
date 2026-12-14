@@ -11,6 +11,7 @@ const entryDate = new Date().toISOString().slice(0, 10);
 const params = new URLSearchParams(window.location.search);
 const requestedType = params.get("entry_type");
 const editId = params.get("id");
+const searchQuery = editId ? params.get("q") : null;
 const editPath = editId ? `/api/entries/${encodeURIComponent(editId)}` : null;
 const editType = document.getElementById("edit-entry-type");
 const editDate = document.getElementById("edit-entry-date");
@@ -37,6 +38,12 @@ function updateWordCount() {
   wordCount.textContent = `${count} ${count === 1 ? "word" : "words"}`;
 }
 
+function entryDetailsUrl(entryId) {
+  const destination = new URLSearchParams({ id: entryId });
+  if (searchQuery) destination.set("q", searchQuery);
+  return `entries.html?${destination}`;
+}
+
 async function loadEntryForEditing() {
   const microphone = document.getElementById("record-voice");
   const cancel = document.getElementById("cancel-entry-edit");
@@ -45,7 +52,7 @@ async function loadEntryForEditing() {
   document.querySelector(".sidebar-new-entry summary").removeAttribute("aria-current");
   document.querySelector('.sidebar-nav a[href="entries.html"]').setAttribute("aria-current", "page");
   persistButton.textContent = "Save changes";
-  cancel.href = `entries.html?id=${encodeURIComponent(editId)}`;
+  cancel.href = entryDetailsUrl(editId);
   cancel.hidden = false;
   persistButton.disabled = extractButton.disabled = microphone.disabled = true;
   titleInput.readOnly = writing.readOnly = true;
@@ -114,7 +121,7 @@ async function saveEntry({ extract = false } = {}) {
       });
     }
 
-    window.location.replace(`entries.html?id=${encodeURIComponent(savedEntry.id)}`);
+    window.location.replace(entryDetailsUrl(savedEntry.id));
   } catch (error) {
     persistStatus.classList.add("entry-error");
     if (savedEntry) {
@@ -123,7 +130,7 @@ async function saveEntry({ extract = false } = {}) {
       url.searchParams.set("id", savedEntry.id);
       window.history.replaceState(null, "", url);
       const back = document.getElementById("cancel-entry-edit");
-      back.href = `entries.html?id=${encodeURIComponent(savedEntry.id)}`;
+      back.href = entryDetailsUrl(savedEntry.id);
       back.textContent = "View entry";
       back.hidden = false;
       persistButton.textContent = "Save changes";
