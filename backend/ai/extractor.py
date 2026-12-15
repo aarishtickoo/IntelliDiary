@@ -12,13 +12,13 @@ from dotenv import load_dotenv
 from groq import APIConnectionError, APIStatusError, BadRequestError, Groq, RateLimitError
 from pydantic import ValidationError
 
-from schema import EntryLikedItems
+from backend.schema import EntryLikedItems
 
 load_dotenv()
 
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 DEFAULT_TRACE_PATH = Path("traces/extractions.jsonl")
-DEFAULT_RULES_PATH = Path("prompts/extraction_rules.md")
+DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "prompts" / "extraction_rules.md"
 
 FALLBACK_SYSTEM_PROMPT = """You are a careful diary extraction assistant for Project IntelliDiary.
 Given a single diary entry, extract ONLY items that the writer genuinely LIKED or enjoyed.

@@ -13,7 +13,7 @@ You’ll need Python 3.11 or newer, Docker with Docker Compose, and a Groq API k
    ```sh
    python3 -m venv .venv
    source .venv/bin/activate
-   python -m pip install -r requirements.txt
+   python -m pip install -r backend/requirements.txt
    ```
 
    On Windows PowerShell, activate the environment with `.\.venv\Scripts\Activate.ps1`.
@@ -30,7 +30,7 @@ You’ll need Python 3.11 or newer, Docker with Docker Compose, and a Groq API k
 
    ```sh
    docker compose up -d postgres
-   python -m uvicorn app:app --reload
+   python -m uvicorn backend.app:app --reload
    ```
 
    The app initializes its schema on startup. The first embedding operation may download all-MiniLM-L6-v2.

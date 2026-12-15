@@ -10,10 +10,10 @@ import numpy as np
 from psycopg import Connection
 from psycopg.rows import DictRow
 
-from extractor import DiaryExtractor
-from schema import Entry, EntryType
-from semantic_search import EMBEDDING_MODEL_NAME, get_semantic_search
-from store import EMBEDDING_DIMENSIONS, DiaryStore
+from backend.ai.extractor import DiaryExtractor
+from backend.schema import Entry, EntryType
+from backend.ai.semantic_search import EMBEDDING_MODEL_NAME, get_semantic_search
+from backend.store import EMBEDDING_DIMENSIONS, DiaryStore
 
 logger = logging.getLogger(__name__)
 

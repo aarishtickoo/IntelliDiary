@@ -1,0 +1,1 @@
+"""IntelliDiary backend package."""

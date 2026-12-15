@@ -1,6 +1,6 @@
 from pydantic import ValidationError
 
-from schema import EntryLikedItems
+from backend.schema import EntryLikedItems
 
 
 def main() -> None:

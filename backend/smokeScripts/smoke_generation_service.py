@@ -1,10 +1,10 @@
-"""Run from the project root with python -m smokeScripts.smoke_generation_service."""
+"""Run from the project root with python -m backend.smokeScripts.smoke_generation_service."""
 
 from datetime import date
 from unittest.mock import patch
 
-from generation_service import NO_CONTEXT_ANSWER, GenerationService
-from schema import Entry
+from backend.ai.generation_service import NO_CONTEXT_ANSWER, GenerationService
+from backend.schema import Entry
 
 
 def main() -> None:
@@ -47,7 +47,7 @@ def main() -> None:
     question = "Where did I run on January 4?"
     print("\nEmpty context")
     print(f"Q: {question}")
-    with patch("generation_service.Groq", side_effect=AssertionError("Empty context initialized Groq")) as groq:
+    with patch("backend.ai.generation_service.Groq", side_effect=AssertionError("Empty context initialized Groq")) as groq:
         answer = GenerationService().generate(question, [])
         groq.assert_not_called()
     print(f"A: {answer}")

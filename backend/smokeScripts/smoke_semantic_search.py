@@ -1,12 +1,12 @@
-"""Run with python -m smokeScripts.smoke_semantic_search against a development database."""
+"""Run with python -m backend.smokeScripts.smoke_semantic_search against a development database."""
 
 from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app import app, store
-from store import MIN_SIMILARITY
+from backend.app import app, store
+from backend.store import MIN_SIMILARITY
 
 SEARCH_PATH = "/api/entries/search"
 

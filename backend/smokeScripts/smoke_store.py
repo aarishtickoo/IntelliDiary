@@ -1,5 +1,5 @@
-from schema import EntryLikedItems
-from store import DiaryStore
+from backend.schema import EntryLikedItems
+from backend.store import DiaryStore
 
 
 def main() -> None:

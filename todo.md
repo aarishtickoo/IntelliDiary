@@ -26,7 +26,7 @@ let's refine the UI page by page.
 - implement concept of Area associated with either generated taken by llm or taken from the user. prefereably user.
 - instead of hardcoding what categories are available in the backend allow users to add their own categoiries. 
 - date.  
-- OAuth;
+-OAuth
 
 
 3. AI: 

@@ -7,8 +7,8 @@ from collections.abc import Sequence
 
 from groq import Groq, RateLimitError
 
-from extractor import _retry_delay_seconds
-from schema import Entry
+from backend.ai.extractor import _retry_delay_seconds
+from backend.schema import Entry
 
 SYSTEM_PROMPT = (
     "You are IntelliDiary's diary assistant. Answer the user's question using only the supplied "

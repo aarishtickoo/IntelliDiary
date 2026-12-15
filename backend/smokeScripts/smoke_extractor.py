@@ -1,5 +1,5 @@
-from extractor import DiaryExtractor
-from store import DiaryStore
+from backend.ai.extractor import DiaryExtractor
+from backend.store import DiaryStore
 
 
 def main() -> None:

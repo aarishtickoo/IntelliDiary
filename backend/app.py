@@ -11,33 +11,68 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile
+from authlib.integrations.starlette_client import OAuth, OAuthError
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from groq import APIError
+from httpx import HTTPError
+from itsdangerous import BadData, URLSafeTimedSerializer
+from joserfc.errors import JoseError
 from psycopg import Error as DatabaseError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from starlette.middleware.sessions import SessionMiddleware
 
-from accounts import register_user
-from extractor import DiaryExtractor
-from generation_service import GenerationService
-from schema import Category, Entry, EntryType
-from service import (
+from backend.accounts import get_or_create_google_user, register_user
+from backend.ai.extractor import DiaryExtractor
+from backend.ai.generation_service import GenerationService
+from backend.schema import Category, Entry, EntryType
+from backend.service import (
     EntryEmbeddingError,
     create_entry_for_user,
     edit_entry_for_user,
     extract_entry_for_user,
     search_entries_for_user,
 )
-from store import DiaryStore
+from backend.store import DiaryStore
 
 AUTH_SECRET = os.getenv("INTELLIDIARY_AUTH_SECRET", "dev-secret-change-in-prod")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "")
+GOOGLE_COOKIE_SECURE = GOOGLE_REDIRECT_URI.startswith("https://")
+GOOGLE_HANDOFF_PATH = "/api/auth/google/complete"
+GOOGLE_HANDOFF_COOKIE = "intellidiary_google_handoff"
+GOOGLE_HANDOFF_TTL = 60
+google_handoff = URLSafeTimedSerializer(AUTH_SECRET, salt="google-sign-in-handoff")
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7
-FRONTEND_DIR = Path(__file__).resolve().parent / "frontend"
+FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="IntelliDiary")
+oauth = OAuth()
+if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI:
+    if not AUTH_SECRET or AUTH_SECRET == "dev-secret-change-in-prod":
+        raise RuntimeError("Set INTELLIDIARY_AUTH_SECRET to a private value for Google sign-in.")
+
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=AUTH_SECRET,
+        session_cookie="intellidiary_oauth",
+        max_age=600,
+        same_site="lax",
+        https_only=GOOGLE_COOKIE_SECURE,
+    )
+    oauth.register(
+        name="google",
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET,
+        server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+        client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
+    )
+
 store = DiaryStore()
 extractor = DiaryExtractor()
 bearer_auth = HTTPBearer(auto_error=False)
@@ -146,13 +181,109 @@ def login(req: AuthRequest) -> dict[str, Any]:
         row = conn.execute(
             "SELECT id, email, password_hash FROM users WHERE email = %s", (email,)
         ).fetchone()
-    if not row or not _verify_password(req.password, row["password_hash"]):
+    if not row or not row["password_hash"] or not _verify_password(req.password, row["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     return {
         "token": _create_token(row["id"], row["email"]),
         "user_id": row["id"],
         "email": row["email"],
     }
+
+
+@app.get("/api/auth/google/login", response_class=RedirectResponse, status_code=302)
+async def google_login(request: Request) -> RedirectResponse:
+    """Start the Google OpenID Connect authorization flow."""
+    google = oauth.create_client("google")
+    if google is None or not GOOGLE_REDIRECT_URI:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+
+    response = await google.authorize_redirect(request, GOOGLE_REDIRECT_URI)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _resolve_google_user(subject: str, email: str) -> tuple[int, str] | None:
+    """Resolve the account in a single PostgreSQL transaction."""
+    with store._connect() as conn:
+        return get_or_create_google_user(conn, subject, email)
+
+
+def _google_auth_redirect(result: str) -> RedirectResponse:
+    """Return to the sign-in page with a status marker."""
+    return RedirectResponse(
+        f"/frontend/html/authentication.html?google={result}",
+        status_code=303,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
+@app.get("/api/auth/google/callback", response_class=RedirectResponse, status_code=303)
+async def google_callback(request: Request) -> RedirectResponse:
+    """Verify the Google identity and resolve its IntelliDiary account."""
+    google = oauth.create_client("google")
+    if google is None:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+
+    try:
+        token = await google.authorize_access_token(
+            request,
+            claims_options={
+                "iss": {"essential": True, "value": "https://accounts.google.com"},
+                "aud": {"essential": True, "value": google.client_id},
+            },
+        )
+    except (OAuthError, JoseError):
+        return _google_auth_redirect("failed")
+    except HTTPError:
+        return _google_auth_redirect("unavailable")
+
+    # Authlib populates userinfo only after validating the ID token with the saved nonce.
+    userinfo = token.get("userinfo")
+    subject = userinfo.get("sub") if userinfo else None
+    if not token.get("id_token") or not isinstance(subject, str) or not subject:
+        return _google_auth_redirect("failed")
+
+    email = userinfo.get("email")
+    if userinfo.get("email_verified") is not True or not isinstance(email, str) or not email.strip():
+        return _google_auth_redirect("unverified_email")
+
+    account = await run_in_threadpool(_resolve_google_user, subject, email.strip().lower())
+    if account is None:
+        return _google_auth_redirect("email_in_use")
+
+    response = _google_auth_redirect("complete")
+    response.set_cookie(
+        GOOGLE_HANDOFF_COOKIE,
+        google_handoff.dumps(account),
+        max_age=GOOGLE_HANDOFF_TTL,
+        path=GOOGLE_HANDOFF_PATH,
+        secure=GOOGLE_COOKIE_SECURE,
+        httponly=True,
+        samesite="strict",
+    )
+    return response
+
+
+@app.post(GOOGLE_HANDOFF_PATH)
+def complete_google_login(request: Request, response: Response) -> dict[str, Any]:
+    """Issue the IntelliDiary bearer token for a verified Google sign-in."""
+    handoff = request.cookies.get(GOOGLE_HANDOFF_COOKIE)
+    if not handoff or oauth.create_client("google") is None:
+        raise HTTPException(status_code=401, detail="Google sign-in expired. Start again.")
+    try:
+        user_id, email = google_handoff.loads(handoff, max_age=GOOGLE_HANDOFF_TTL)
+    except BadData as exc:
+        raise HTTPException(status_code=401, detail="Google sign-in expired. Start again.") from exc
+
+    response.delete_cookie(
+        GOOGLE_HANDOFF_COOKIE,
+        path=GOOGLE_HANDOFF_PATH,
+        secure=GOOGLE_COOKIE_SECURE,
+        httponly=True,
+        samesite="strict",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"token": _create_token(user_id, email), "user_id": user_id, "email": email}
 
 
 @app.post("/api/entries/extract")

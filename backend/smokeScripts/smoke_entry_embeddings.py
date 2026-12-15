@@ -1,4 +1,4 @@
-"""Run with python -m smokeScripts.smoke_entry_embeddings against a development database."""
+"""Run with python -m backend.smokeScripts.smoke_entry_embeddings against a development database."""
 
 from unittest.mock import patch
 from uuid import uuid4
@@ -7,10 +7,10 @@ import numpy as np
 from pgvector import Vector
 from pgvector.psycopg import register_vector
 
-from schema import Entry
-from semantic_search import EMBEDDING_MODEL_NAME
-from service import EntryEmbeddingError, create_entry_for_user, edit_entry_for_user
-from store import EMBEDDING_DIMENSIONS, DiaryStore
+from backend.schema import Entry
+from backend.ai.semantic_search import EMBEDDING_MODEL_NAME
+from backend.service import EntryEmbeddingError, create_entry_for_user, edit_entry_for_user
+from backend.store import EMBEDDING_DIMENSIONS, DiaryStore
 
 
 def read_embedding(store: DiaryStore, entry_id: str) -> dict | None:
