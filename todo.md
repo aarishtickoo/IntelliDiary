@@ -1,11 +1,34 @@
 - Review the rules for need-review. performance is mid
 - other category can be removed. We will add more genuine categories over time.
 
-- refinement in UI 
-    - Good <time of the day>, <user Name>
-    - buttons imporvoemnt hover transitions hsadows.
-    - entries{
-        slider resizeable; allow to edit onetime or recurring status; resize buttons to scale of other pages.  
-    - 
-- improve AI features 
+
+The to dos can be divided as one of three categories. 
+1. Frontend - refinement in UI  
+2. Backend 
+3. AI - improve AI features 
+
+
+1. 
+let's refine the UI page by page.
+- Home page 
+  - LGTM
+- New entry page: 
+ -
+- Entries page: 
+  - 
+- things you liked:
+  - 
+- Ask your dairy 
+ - 
+ 
+
+2. Backend: 
+- implement concept of Area associated with either generated taken by llm or taken from the user. prefereably user.
 - instead of hardcoding what categories are available in the backend allow users to add their own categoiries. 
+- date.  
+- OAuth;
+
+
+3. AI: 
+- RAG evaluation framework. 
+- hybrid search 

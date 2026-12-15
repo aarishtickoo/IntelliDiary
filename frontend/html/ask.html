@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ask Your Diary · IntelliDiary</title>
+  <script src="../js/shared/require-session.js"></script>
+  <script src="../js/shared/theme.js"></script>
+  <script type="module" src="../js/shared/profile.js"></script>
+  <script type="module" src="../js/shared/search-shortcut.js"></script>
+  <script type="module" src="../js/shared/sidebar.js"></script>
+  <script type="module" src="../js/pages/recall.js?v=rag"></script>
+  <link rel="icon" type="image/svg+xml" href="../icons/intellidiary-favicon.svg">
+  <link rel="stylesheet" href="../css/dashboard.css">
+  <link rel="stylesheet" href="../css/recall.css">
+</head>
+<body class="recall-page">
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../icons/intellidiary-favicon.svg" alt="">
+        <span>IntelliDiary</span>
+      </div>
+      <div class="sidebar-actions">
+        <details class="sidebar-new-entry">
+          <summary><img src="../icons/plus.svg" alt="">New Entry</summary>
+          <div class="sidebar-entry-types">
+            <a href="new-entry.html?entry_type=one_time">One-time entry</a>
+            <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
+          </div>
+        </details>
+      </div>
+      <nav class="sidebar-nav" aria-label="Dashboard">
+        <ul>
+          <li><a href="dashboard.html"><img src="../icons/house.svg" alt="">Home</a></li>
+          <li><a href="entries.html"><img src="../icons/file-text.svg" alt="">Entries</a></li>
+          <li><a href="items.html"><img src="../icons/heart.svg" alt="">Things You Liked</a></li>
+          <li><a href="ask.html" aria-current="page"><img src="../icons/notebook-pen.svg" alt="">Ask Your Diary</a></li>
+          <li><a href="#"><img src="../icons/chart-no-axes-column-increasing.svg" alt="">Insights</a></li>
+          <li><a href="#"><img src="../icons/search.svg" alt="">Search</a></li>
+        </ul>
+        <hr>
+        <ul>
+          <li><a href="#"><img src="../icons/layers.svg" alt="">Areas</a></li>
+          <li><a href="#"><img src="../icons/layout-grid.svg" alt="">Templates</a></li>
+          <li><a href="#"><img src="../icons/notebook-pen.svg" alt="">Notes</a></li>
+          <li><a href="#"><img src="../icons/archive.svg" alt="">Archive</a></li>
+        </ul>
+      </nav>
+      <footer class="sidebar-footer">
+        <button type="button" class="sidebar-collapse" title="Collapse sidebar" aria-expanded="true" disabled><img src="../icons/panel-left.svg" alt=""><span>Collapse</span></button>
+        <a href="#"><img src="../icons/settings.svg" alt="">Settings</a>
+      </footer>
+    </aside>
+
+    <div class="main-layout">
+      <header class="topbar">
+        <form class="search" action="/frontend/html/entries.html" method="get" role="search">
+          <img src="../icons/search.svg" alt="">
+          <input type="search" name="q" placeholder="Search your entries..." aria-label="Search entries" required pattern=".*\S.*">
+          <kbd>⌘ K</kbd>
+        </form>
+        <div class="user-controls">
+          <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle><img src="../icons/sun.svg" alt=""></button>
+          <button type="button" class="icon-button" aria-label="Notifications" disabled><img src="../icons/bell.svg" alt=""></button>
+          <button type="button" class="profile-button" aria-label="User profile" data-profile-toggle>
+            <img src="../icons/circle-user-round.svg" alt="">
+          </button>
+        </div>
+      </header>
+      <main class="recall-workspace" aria-labelledby="recall-heading">
+        <header class="recall-header">
+          <h1 id="recall-heading">Ask Your Diary</h1>
+          <p>Rediscover the moments, places and things you’ve loved.</p>
+        </header>
+
+        <div class="recall-conversation" id="recall-conversation" role="log" aria-label="Diary conversation" tabindex="0"></div>
+
+        <section class="recall-suggestions" aria-labelledby="recall-suggestions-heading">
+          <h2 id="recall-suggestions-heading">Try asking:</h2>
+          <div class="recall-suggestion-list">
+            <button type="button" data-recall-suggestion>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zm0 0L3 5l16-3 1 5-16 3Zm4-6 3 4m3-5 3 4"/></svg>
+              What movies have I enjoyed recently?
+            </button>
+            <button type="button" data-recall-suggestion>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20m14 0V2c-3 0-5 3-5 7v4h5"/></svg>
+              What restaurants have I liked?
+            </button>
+            <button type="button" data-recall-suggestion>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/></svg>
+              Which books have I mentioned?
+            </button>
+          </div>
+        </section>
+
+        <form class="recall-form" id="recall-form">
+          <input type="text" id="recall-question" aria-label="Ask a question about your diary" placeholder="Ask a question about your diary…" required pattern=".*\S.*">
+          <button type="submit" id="recall-send" aria-label="Send question">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>
+          </button>
+        </form>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

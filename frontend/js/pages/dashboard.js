@@ -2,6 +2,20 @@ import { api, entryTypeNames, formatEntryDate } from "../shared/entry-api.js";
 
 const list = document.getElementById("recent-entry-list");
 const status = document.getElementById("recent-entry-status");
+const greeting = document.getElementById("dashboard-greeting");
+
+function updateGreeting() {
+  const hour = new Date().getHours();
+  const timeOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
+  const email = localStorage.getItem("id_email") || "";
+  const name = email.split(/[@+]/, 1)[0]
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map(part => part.charAt(0).toLocaleUpperCase() + part.slice(1))
+    .join(" ");
+
+  greeting.textContent = name ? `Good ${timeOfDay}, ${name}` : `Good ${timeOfDay}`;
+}
 
 async function loadRecentEntries() {
   try {
@@ -35,3 +49,4 @@ async function loadRecentEntries() {
 }
 
 window.addEventListener("pageshow", loadRecentEntries);
+window.addEventListener("pageshow", updateGreeting);

@@ -1,0 +1,55 @@
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+    .authentication-page header > *,
+    .auth-panel > :not(.social-login, .auth-form),
+    .social-login > *,
+    .auth-form > *,
+    .topbar .search,
+    .user-controls > button,
+    .profile-dropdown,
+    .workspace-header > *,
+    .workspace section > :is(h2, p, .entry-table-wrap),
+    .area-grid > *,
+    .entry-table tbody > tr,
+    .entries-panel > :not(.entry-filters, .entry-list),
+    .entry-list-card,
+    .entry-filters > *,
+    .entry-detail > *,
+    .entry-actions > *,
+    .entry-canvas > :is(.entry-title, .entry-writing, .entry-tools, .entry-feedback),
+    .items-header > *,
+    .items-filters > *,
+    .items-refresh,
+    .items-status,
+    .item-card,
+    .recall-header > *,
+    .recall-suggestions > h2,
+    .recall-suggestion-list > *,
+    .recall-form > *,
+    .recall-message
+  ) {
+    animation: page-item-appear 300ms ease-out backwards;
+  }
+
+  :is(.social-login, .auth-form, .user-controls, .area-grid,
+      .entry-table tbody, .entry-list, .entry-filters, .entry-actions, .items-filters,
+      .items-list, .recall-suggestion-list) > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  :is(.social-login, .auth-form, .user-controls, .area-grid,
+      .entry-table tbody, .entry-list, .entry-filters, .entry-actions, .items-filters,
+      .items-list, .recall-suggestion-list) > :nth-child(n+3) {
+    animation-delay: 120ms;
+  }
+}
+
+@keyframes page-item-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

@@ -7,6 +7,8 @@
   <script src="../js/shared/require-session.js"></script>
   <script src="../js/shared/theme.js"></script>
   <script type="module" src="../js/shared/profile.js"></script>
+  <script type="module" src="../js/shared/search-shortcut.js"></script>
+  <script type="module" src="../js/shared/sidebar.js"></script>
   <script type="module" src="../js/pages/items.js"></script>
   <link rel="icon" type="image/svg+xml" href="../icons/intellidiary-favicon.svg">
   <link rel="stylesheet" href="../css/dashboard.css">
@@ -40,32 +42,15 @@
     </symbol>
   </svg>
 
-  <header class="topbar">
-    <div class="brand">
-      <img src="../icons/intellidiary-favicon.svg" alt="">
-      <span>IntelliDiary</span>
-    </div>
-    <form class="search" action="/frontend/html/entries.html" method="get" role="search">
-      <img src="../icons/search.svg" alt="">
-      <input type="search" name="q" placeholder="Search your entries..." aria-label="Search entries" required pattern=".*\S.*">
-      <kbd>⌘ K</kbd>
-    </form>
-    <div class="user-controls">
-      <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle>
-        <img src="../icons/sun.svg" alt="">
-      </button>
-      <button type="button" class="icon-button" aria-label="Notifications" disabled>
-        <img src="../icons/bell.svg" alt="">
-      </button>
-      <button type="button" class="profile-button" aria-label="User profile" data-profile-toggle>A</button>
-    </div>
-  </header>
-
   <div class="app-layout">
     <aside class="sidebar">
+      <div class="brand">
+        <img src="../icons/intellidiary-favicon.svg" alt="">
+        <span>IntelliDiary</span>
+      </div>
       <div class="sidebar-actions">
         <details class="sidebar-new-entry">
-          <summary><img src="../icons/plus.svg" alt="">New Entry <span aria-hidden="true">⌄</span></summary>
+          <summary><img src="../icons/plus.svg" alt="">New Entry</summary>
           <div class="sidebar-entry-types">
             <a href="new-entry.html?entry_type=one_time">One-time entry</a>
             <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
@@ -78,11 +63,11 @@
           <li><a href="entries.html"><img src="../icons/file-text.svg" alt="">Entries</a></li>
           <li>
             <a href="items.html" aria-current="page">
-              <svg width="20" height="20" class="items-icon" aria-hidden="true"><use href="#item-icon-other"/></svg>
+              <img src="../icons/heart.svg" alt="">
               Things You Liked
             </a>
           </li>
-          <li><a href="recall.html"><img src="../icons/notebook-pen.svg" alt="">Ask Your Diary</a></li>
+          <li><a href="ask.html"><img src="../icons/notebook-pen.svg" alt="">Ask Your Diary</a></li>
           <li><a href="#"><img src="../icons/chart-no-axes-column-increasing.svg" alt="">Insights</a></li>
           <li><a href="#"><img src="../icons/search.svg" alt="">Search</a></li>
         </ul>
@@ -95,34 +80,55 @@
         </ul>
       </nav>
       <footer class="sidebar-footer">
+        <button type="button" class="sidebar-collapse" title="Collapse sidebar" aria-expanded="true" disabled><img src="../icons/panel-left.svg" alt=""><span>Collapse</span></button>
         <a href="#"><img src="../icons/settings.svg" alt="">Settings</a>
       </footer>
     </aside>
 
-    <main class="items-workspace" aria-labelledby="items-heading">
-      <header class="items-header">
-        <h1 id="items-heading">Things You Liked</h1>
-        <p>A collection of places, food, entertainment, and more from your diary.</p>
-      </header>
-
-      <div class="items-controls">
-        <div class="items-filters" id="items-filters" role="group" aria-label="Filter by category">
-          <button type="button" data-category="" aria-pressed="true">All</button>
-          <button type="button" data-category="food" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-food"/></svg>Food</button>
-          <button type="button" data-category="place" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-place"/></svg>Place</button>
-          <button type="button" data-category="movie" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-movie"/></svg>Movie</button>
-          <button type="button" data-category="song" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-song"/></svg>Song</button>
-          <button type="button" data-category="book" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-book"/></svg>Book</button>
-          <button type="button" data-category="other" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-other"/></svg>Other</button>
+    <div class="main-layout">
+      <header class="topbar">
+        <form class="search" action="/frontend/html/entries.html" method="get" role="search">
+          <img src="../icons/search.svg" alt="">
+          <input type="search" name="q" placeholder="Search your entries..." aria-label="Search entries" required pattern=".*\S.*">
+          <kbd>⌘ K</kbd>
+        </form>
+        <div class="user-controls">
+          <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle>
+            <img src="../icons/sun.svg" alt="">
+          </button>
+          <button type="button" class="icon-button" aria-label="Notifications" disabled>
+            <img src="../icons/bell.svg" alt="">
+          </button>
+          <button type="button" class="profile-button" aria-label="User profile" data-profile-toggle>
+            <img src="../icons/circle-user-round.svg" alt="">
+          </button>
         </div>
-        <button type="button" class="items-refresh" id="refresh-items">
-          <svg class="items-icon" aria-hidden="true"><use href="#item-icon-refresh"/></svg>Refresh
-        </button>
-      </div>
+      </header>
+      <main class="items-workspace" aria-labelledby="items-heading">
+        <header class="items-header">
+          <h1 id="items-heading">Things You Liked</h1>
+          <p>A collection of places, food, entertainment, and more from your diary.</p>
+        </header>
 
-      <p class="items-status" id="items-status" role="status"></p>
-      <div class="items-list" id="items-list"></div>
-    </main>
+        <div class="items-controls">
+          <div class="items-filters" id="items-filters" role="group" aria-label="Filter by category">
+            <button type="button" data-category="" aria-pressed="true">All</button>
+            <button type="button" data-category="food" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-food"/></svg>Food</button>
+            <button type="button" data-category="place" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-place"/></svg>Place</button>
+            <button type="button" data-category="movie" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-movie"/></svg>Movie</button>
+            <button type="button" data-category="song" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-song"/></svg>Song</button>
+            <button type="button" data-category="book" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-book"/></svg>Book</button>
+            <button type="button" data-category="other" aria-pressed="false"><svg class="items-icon" aria-hidden="true"><use href="#item-icon-other"/></svg>Other</button>
+          </div>
+          <button type="button" class="items-refresh" id="refresh-items">
+            <svg class="items-icon" aria-hidden="true"><use href="#item-icon-refresh"/></svg>Refresh
+          </button>
+        </div>
+
+        <p class="items-status" id="items-status" role="status"></p>
+        <div class="items-list" id="items-list"></div>
+      </main>
+    </div>
   </div>
 
   <template id="item-card-template">

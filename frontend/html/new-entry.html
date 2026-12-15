@@ -6,6 +6,8 @@
   <script src="../js/shared/require-session.js"></script>
   <script src="../js/shared/theme.js"></script>
   <script type="module" src="../js/shared/profile.js"></script>
+  <script type="module" src="../js/shared/search-shortcut.js"></script>
+  <script type="module" src="../js/shared/sidebar.js"></script>
   <script type="module" src="../js/pages/new-entry.js"></script>
   <title>New Entry · IntelliDiary</title>
   <link rel="icon" type="image/svg+xml" href="../icons/intellidiary-favicon.svg">
@@ -13,32 +15,15 @@
   <link rel="stylesheet" href="../css/new-entry.css">
 </head>
 <body class="entry-page">
-  <header class="topbar">
-    <div class="brand">
-      <img src="../icons/intellidiary-favicon.svg" alt="">
-      <span>IntelliDiary</span>
-    </div>
-    <form class="search" action="/frontend/html/entries.html" method="get" role="search">
-      <img src="../icons/search.svg" alt="">
-      <input type="search" name="q" placeholder="Search your entries..." aria-label="Search entries" required pattern=".*\S.*">
-      <kbd>⌘ K</kbd>
-    </form>
-    <div class="user-controls">
-      <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle>
-        <img src="../icons/sun.svg" alt="">
-      </button>
-      <button type="button" class="icon-button" aria-label="Notifications" disabled>
-        <img src="../icons/bell.svg" alt="">
-      </button>
-      <button type="button" class="profile-button" aria-label="User profile" data-profile-toggle>A</button>
-    </div>
-  </header>
-
   <div class="app-layout">
     <aside class="sidebar">
+      <div class="brand">
+        <img src="../icons/intellidiary-favicon.svg" alt="">
+        <span>IntelliDiary</span>
+      </div>
       <div class="sidebar-actions">
         <details class="sidebar-new-entry">
-          <summary aria-current="page"><img src="../icons/plus.svg" alt="">New Entry <span aria-hidden="true">⌄</span></summary>
+          <summary aria-current="page"><img src="../icons/plus.svg" alt="">New Entry</summary>
           <div class="sidebar-entry-types">
             <a href="new-entry.html?entry_type=one_time">One-time entry</a>
             <a href="new-entry.html?entry_type=recurring">Recurring entry</a>
@@ -51,88 +36,116 @@
           <li><a href="entries.html"><img src="../icons/file-text.svg" alt="">Entries</a></li>
           <li>
             <a href="items.html">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z"/>
-              </svg>
+              <img src="../icons/heart.svg" alt="">
               Things You Liked
             </a>
           </li>
-          <li><a href="recall.html"><img src="../icons/notebook-pen.svg" alt="">Ask Your Diary</a></li>
-          <li><a><img src="../icons/chart-no-axes-column-increasing.svg" alt="">Insights</a></li>
-          <li><a><img src="../icons/search.svg" alt="">Search</a></li>
+          <li><a href="ask.html"><img src="../icons/notebook-pen.svg" alt="">Ask Your Diary</a></li>
+          <li><a href="#"><img src="../icons/chart-no-axes-column-increasing.svg" alt="">Insights</a></li>
+          <li><a href="#"><img src="../icons/search.svg" alt="">Search</a></li>
+        </ul>
+        <hr>
+        <ul>
+          <li><a href="#"><img src="../icons/layers.svg" alt="">Areas</a></li>
+          <li><a href="#"><img src="../icons/layout-grid.svg" alt="">Templates</a></li>
+          <li><a href="#"><img src="../icons/notebook-pen.svg" alt="">Notes</a></li>
+          <li><a href="#"><img src="../icons/archive.svg" alt="">Archive</a></li>
         </ul>
       </nav>
+      <footer class="sidebar-footer">
+        <button type="button" class="sidebar-collapse" title="Collapse sidebar" aria-expanded="true" disabled><img src="../icons/panel-left.svg" alt=""><span>Collapse</span></button>
+        <a href="#"><img src="../icons/settings.svg" alt="">Settings</a>
+      </footer>
     </aside>
 
-    <main class="entry-canvas" aria-label="New journal entry">
-      <div class="entry-actions" role="group" aria-label="Entry actions">
-        <div class="entry-area">
-          <img src="../icons/layers.svg" alt="">
-          <select aria-label="Area">
-            <option value="" selected>Select an area</option>
-            <option>Wellbeing</option>
-            <option>Health</option>
-            <option>Work</option>
-            <option>Learning</option>
-            <option>Relationships</option>
-            <option>Personal Growth</option>
-            <option>Life &amp; Planning</option>
-          </select>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <div class="main-layout">
+      <header class="topbar">
+        <form class="search" action="/frontend/html/entries.html" method="get" role="search">
+          <img src="../icons/search.svg" alt="">
+          <input type="search" name="q" placeholder="Search your entries..." aria-label="Search entries" required
+            pattern=".*\S.*">
+          <kbd>⌘ K</kbd>
+        </form>
+        <div class="user-controls">
+          <button type="button" class="icon-button" aria-label="Toggle theme" aria-pressed="false" data-theme-toggle>
+            <img src="../icons/sun.svg" alt="">
+          </button>
+          <button type="button" class="icon-button" aria-label="Notifications" disabled>
+            <img src="../icons/bell.svg" alt="">
+          </button>
+          <button type="button" class="profile-button" aria-label="User profile" data-profile-toggle>
+            <img src="../icons/circle-user-round.svg" alt="">
+          </button>
         </div>
-        <button type="button" class="entry-mic" id="record-voice" aria-label="Record voice" aria-pressed="false" data-state="idle">
-          <img src="../icons/mic.svg" alt="">
-        </button>
-        <button type="button" class="entry-save" id="save-and-extract">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.9 2 12 7.9 18 10l-6 2.1L9.9 18l-2.1-5.9L2 10l5.8-2.1L9.9 2Zm8.6 12.5v7m-3.5-3.5h7M19 2v4m-2-2h4"/></svg>
-          Save &amp; extract
-        </button>
-        <button type="button" class="entry-save" id="save-entry">Save entry</button>
-        <a href="entries.html" id="cancel-entry-edit" class="entry-edit-cancel" hidden>Cancel</a>
-        <details class="entry-edit-options" id="entry-edit-options" hidden>
-          <summary>Entry details</summary>
-          <div>
-            <label>Entry type
-              <select id="edit-entry-type">
-                <option value="one_time">One-time</option>
-                <option value="recurring">Recurring</option>
-              </select>
-            </label>
-            <label>Entry date <input type="date" id="edit-entry-date"></label>
-          </div>
-        </details>
-        <button type="button" class="entry-more" aria-label="More entry options" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
-        </button>
-      </div>
+      </header>
+      <main class="entry-canvas" aria-label="New journal entry">
+        <div class="entry-actions" role="group" aria-label="Entry actions">
+          <label class="entry-date-control">Date <input type="date" id="edit-entry-date"></label>
+          <details class="entry-area entry-edit-options">
+            <summary><img src="../icons/layers.svg" alt="">Select areas</summary>
+            <div role="group" aria-label="Entry areas">
+              <label><input type="checkbox"> Wellbeing</label>
+              <label><input type="checkbox"> Health</label>
+              <label><input type="checkbox"> Work</label>
+              <label><input type="checkbox"> Learning</label>
+              <label><input type="checkbox"> Relationships</label>
+              <label><input type="checkbox"> Personal Growth</label>
+              <label><input type="checkbox"> Life &amp; Planning</label>
+            </div>
+          </details>
+          <button type="button" class="entry-mic" id="record-voice" aria-label="Record voice" aria-pressed="false" data-state="idle">
+            <img src="../icons/mic.svg" alt="">
+          </button>
+          <button type="button" class="entry-save" id="save-and-extract">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.9 2 12 7.9 18 10l-6 2.1L9.9 18l-2.1-5.9L2 10l5.8-2.1L9.9 2Zm8.6 12.5v7m-3.5-3.5h7M19 2v4m-2-2h4"/></svg>
+            Save &amp; extract
+          </button>
+          <button type="button" class="entry-save" id="save-entry">Save entry</button>
+          <a href="entries.html" id="cancel-entry-edit" class="entry-edit-cancel" hidden>Cancel</a>
+          <details class="entry-edit-options" id="entry-edit-options" hidden>
+            <summary>Entry details</summary>
+            <div>
+              <label>Entry type
+                <select id="edit-entry-type">
+                  <option value="one_time">One-time</option>
+                  <option value="recurring">Recurring</option>
+                </select>
+              </label>
+            </div>
+          </details>
+          <button type="button" class="entry-more" aria-label="More entry options" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+          </button>
+        </div>
 
-      <input class="entry-title" type="text" aria-label="Entry title" placeholder="Title">
-      <textarea class="entry-writing" id="entry-text" aria-label="Journal entry" placeholder="Start writing your entry…"></textarea>
+        <input class="entry-title" type="text" aria-label="Entry title" placeholder="Title">
+        <textarea class="entry-writing" id="entry-text" aria-label="Journal entry" placeholder="Start writing your entry…"></textarea>
 
-      <div class="entry-feedback">
-        <p id="save-entry-status" role="status"></p>
-        <p id="voice-status" role="status"></p>
-        <section class="entry-transcript" id="voice-preview" aria-label="Transcript preview" hidden>
-          <p id="voice-preview-text"></p>
-          <button type="button" id="add-transcript">Add to note</button>
-          <button type="button" id="discard-transcript">Discard</button>
-        </section>
-      </div>
+        <div class="entry-feedback">
+          <p id="save-entry-status" role="status"></p>
+          <p id="voice-status" role="status"></p>
+          <section class="entry-transcript" id="voice-preview" aria-label="Transcript preview" hidden>
+            <p id="voice-preview-text"></p>
+            <button type="button" id="add-transcript">Add to note</button>
+            <button type="button" id="discard-transcript">Discard</button>
+          </section>
+        </div>
 
-      <div class="entry-tools" role="group" aria-label="Formatting preview">
-        <button type="button" aria-label="Text style" disabled>Aa</button>
-        <button type="button" aria-label="Bulleted list" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
-        </button>
-        <button type="button" aria-label="Insert link" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l4-4a4 4 0 0 0-5.7-5.7l-2.3 2.3m2 5a4 4 0 0 0-6-.4l-4 4a4 4 0 0 0 5.7 5.7l2.3-2.3"/></svg>
-        </button>
-        <button type="button" aria-label="Insert image" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-        </button>
-        <span class="entry-word-count" id="entry-word-count">0 words</span>
-      </div>
-    </main>
+        <div class="entry-tools" role="group" aria-label="Formatting preview">
+          <button type="button" aria-label="Text style" disabled>Aa</button>
+          <button type="button" aria-label="Bulleted list" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+          </button>
+          <button type="button" aria-label="Insert link" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a4 4 0 0 0 6 .4l4-4a4 4 0 0 0-5.7-5.7l-2.3 2.3m2 5a4 4 0 0 0-6-.4l-4 4a4 4 0 0 0 5.7 5.7l2.3-2.3"/></svg>
+          </button>
+          <button type="button" aria-label="Insert image" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          </button>
+          <span class="entry-word-count" id="entry-word-count">0 words</span>
+        </div>
+      </main>
+    </div>
   </div>
 </body>
 </html>

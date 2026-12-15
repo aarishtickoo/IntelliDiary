@@ -17,7 +17,7 @@
 }
 
 .items-workspace {
-  --items-bg: #f8f0e2;
+  --items-bg: var(--app-workspace-bg);
   --items-card: #fbf3e6;
   --items-green: #183f27;
   --items-rule: #d1c2a8;
@@ -33,7 +33,6 @@
 }
 
 [data-theme="dark"] .items-workspace {
-  --items-bg: var(--bg);
   --items-card: var(--surface);
   --items-green: var(--accent-ink);
   --items-rule: var(--border);

@@ -15,6 +15,8 @@ const searchQuery = editId ? params.get("q") : null;
 const editPath = editId ? `/api/entries/${encodeURIComponent(editId)}` : null;
 const editType = document.getElementById("edit-entry-type");
 const editDate = document.getElementById("edit-entry-date");
+const dateControl = editDate.closest("label");
+const areaPicker = document.querySelector(".entry-area");
 const entryOptions = document.getElementById("entry-edit-options");
 const entryType = requestedType === "recurring" ? "recurring" : "one_time";
 let originalEntry;
@@ -142,6 +144,10 @@ async function saveEntry({ extract = false } = {}) {
 }
 
 writing.addEventListener("input", updateWordCount);
+document.addEventListener("click", event => {
+  if (areaPicker.open && !areaPicker.contains(event.target)) areaPicker.open = false;
+  if (document.activeElement === editDate && !dateControl.contains(event.target)) editDate.blur();
+});
 window.addEventListener("pageshow", updateWordCount);
 extractButton.addEventListener("click", () => saveEntry({ extract: true }));
 persistButton.addEventListener("click", () => saveEntry());

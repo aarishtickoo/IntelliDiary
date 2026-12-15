@@ -2,28 +2,33 @@
   const storageKey = "intellidiary-theme";
   const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
   let themePreference = localStorage.getItem(storageKey);
-  let themeSwitch;
 
   function applyTheme() {
     const theme = themePreference || (systemTheme.matches ? "dark" : "light");
     document.documentElement.dataset.theme = theme;
 
-    if (themeSwitch) {
-      const state = themeSwitch.getAttribute("role") === "switch" ? "aria-checked" : "aria-pressed";
-      themeSwitch.setAttribute(state, String(theme === "dark"));
-    }
+    document.querySelectorAll("[data-theme-toggle]").forEach(button => {
+      const state = button.getAttribute("role") === "switch" ? "aria-checked" : "aria-pressed";
+      button.setAttribute(state, String(theme === "dark"));
+
+      const icon = button.querySelector("img");
+      if (icon) {
+        icon.src = theme === "dark" ? "/frontend/icons/moon.svg" : "/frontend/icons/sun.svg";
+      }
+    });
   }
 
   applyTheme();
 
   document.addEventListener("DOMContentLoaded", () => {
-    themeSwitch = document.querySelector("[data-theme-toggle]");
     applyTheme();
 
-    themeSwitch?.addEventListener("click", () => {
-      themePreference = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-      localStorage.setItem(storageKey, themePreference);
-      applyTheme();
+    document.querySelectorAll("[data-theme-toggle]").forEach(button => {
+      button.addEventListener("click", () => {
+        themePreference = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        localStorage.setItem(storageKey, themePreference);
+        applyTheme();
+      });
     });
   });
 

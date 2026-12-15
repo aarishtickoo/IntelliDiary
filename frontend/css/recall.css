@@ -3,7 +3,7 @@
 }
 
 .recall-workspace {
-  --recall-bg: #f8f0e2;
+  --recall-bg: var(--app-workspace-bg);
   --recall-green: #183f27;
   --recall-rule: #d1c2a8;
   --recall-answer: #fbf3e6;
@@ -20,7 +20,6 @@
 }
 
 [data-theme="dark"] .recall-workspace {
-  --recall-bg: var(--bg);
   --recall-green: var(--accent-ink);
   --recall-rule: var(--border);
   --recall-answer: var(--surface);
@@ -226,7 +225,7 @@
 }
 
 @media (max-width: 700px) {
-  .recall-page .app-layout {
+  .recall-page .app-layout:not(.sidebar-collapsed) {
     flex-direction: column;
   }
 
@@ -236,7 +235,7 @@
     padding-block: 12px;
   }
 
-  .recall-page .sidebar-nav ul {
+  .recall-page .app-layout:not(.sidebar-collapsed) .sidebar-nav ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

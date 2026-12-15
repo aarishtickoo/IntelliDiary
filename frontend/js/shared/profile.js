@@ -1,6 +1,11 @@
 const profileButton = document.querySelector("[data-profile-toggle]");
 
 if (profileButton) {
+  const icon = profileButton.querySelector("img") || document.createElement("img");
+  icon.src = "/frontend/icons/circle-user-round.svg";
+  icon.alt = "";
+  profileButton.replaceChildren(icon);
+
   const menu = document.createElement("div");
   menu.id = "profile-dropdown";
   menu.className = "profile-dropdown";

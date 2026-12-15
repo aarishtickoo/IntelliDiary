@@ -90,7 +90,13 @@ async function submitQuestion(value) {
     if (typeof data?.answer !== "string" || !data.answer.trim()) {
       throw new Error("The server did not return an answer. Please try again.");
     }
-    reply.body.textContent = data.answer;
+    const parts = data.answer.split(/\*\*([^*\r\n]+)\*\*/);
+    reply.body.replaceChildren(...parts.map((text, index) => {
+      if (index % 2 === 0) return text;
+      const bold = document.createElement("strong");
+      bold.textContent = text;
+      return bold;
+    }));
   } catch (error) {
     reply.body.classList.add("recall-error");
     reply.body.textContent = `Could not get an answer. ${error.message}`;

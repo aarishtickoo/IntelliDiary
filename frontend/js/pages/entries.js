@@ -8,8 +8,45 @@ const filters = document.querySelectorAll("[data-filter]");
 const changeTypeButton = document.getElementById("change-entry-type");
 const extractButton = document.getElementById("extract-entry");
 const workspace = document.querySelector(".entries-workspace");
+const divider = document.getElementById("entries-divider");
 const params = new URLSearchParams(window.location.search);
 const searchQuery = params.get("q")?.trim() || "";
+
+const minListWidth = Number(divider.getAttribute("aria-valuemin"));
+const maxListWidth = Number(divider.getAttribute("aria-valuemax"));
+let listWidth = Number(divider.getAttribute("aria-valuenow"));
+
+function setListWidth(percent) {
+  listWidth = Math.min(maxListWidth, Math.max(minListWidth, Math.round(percent)));
+  workspace.style.setProperty("--entries-list-width", `${listWidth}%`);
+  divider.setAttribute("aria-valuenow", String(listWidth));
+}
+
+divider.addEventListener("pointerdown", event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  event.preventDefault();
+  divider.focus();
+  divider.setPointerCapture(event.pointerId);
+});
+
+divider.addEventListener("pointermove", event => {
+  if (!divider.hasPointerCapture(event.pointerId)) return;
+  const bounds = workspace.getBoundingClientRect();
+  const offset = event.clientX - bounds.left - divider.offsetWidth / 2;
+  setListWidth(offset / bounds.width * 100);
+});
+
+divider.addEventListener("keydown", event => {
+  const widths = {
+    ArrowLeft: listWidth - 2,
+    ArrowRight: listWidth + 2,
+    Home: minListWidth,
+    End: maxListWidth
+  };
+  if (!Object.hasOwn(widths, event.key)) return;
+  event.preventDefault();
+  setListWidth(widths[event.key]);
+});
 
 if (searchQuery) {
   document.querySelector(".search input").value = searchQuery;
@@ -190,7 +227,7 @@ extractButton.addEventListener("click", async () => {
   }
 
   extractButton.disabled = true;
-  extractButton.textContent = "Extracting…";
+  extractButton.textContent = "Sharing…";
   detailStatus.textContent = "Extracting liked items…";
   try {
     await api("/api/entries/extract", {
@@ -203,7 +240,7 @@ extractButton.addEventListener("click", async () => {
     detailStatus.textContent = `Could not extract liked items. ${error.message}`;
   } finally {
     extractButton.disabled = false;
-    extractButton.textContent = "Extract";
+    extractButton.textContent = "Share with IntelliDiary";
   }
 });
 

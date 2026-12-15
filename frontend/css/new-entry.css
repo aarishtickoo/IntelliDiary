@@ -1,4 +1,5 @@
 .entry-page {
+  --editor-canvas-bg: var(--app-workspace-bg);
   --editor-green: #17452c;
   --editor-fill: #faf5ed;
   --editor-rule: #e9decc;
@@ -10,6 +11,7 @@
 
 [data-theme="dark"] .entry-page,
 .entry-page[data-theme="dark"] {
+  --editor-canvas-bg: var(--surface);
   --editor-green: var(--accent-ink);
   --editor-fill: var(--surface);
   --editor-rule: var(--border);
@@ -23,10 +25,6 @@
   min-height: 0;
 }
 
-.entry-page .sidebar-nav a {
-  color: var(--editor-green);
-}
-
 .entry-page button:disabled {
   cursor: default;
 }
@@ -37,11 +35,8 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  margin: 8px 10px 10px 0;
   padding: 20px;
-  border: 1px solid var(--editor-rule);
-  border-radius: 22px;
-  background: var(--editor-fill);
+  background: var(--editor-canvas-bg);
   color: var(--ink);
 }
 
@@ -96,33 +91,37 @@
   max-width: 100%;
 }
 
-.entry-area select {
-  appearance: none;
-  width: min(265px, 100%);
+.entry-area summary,
+.entry-date-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 50px;
-  padding: 0 42px 0 52px;
+  padding: 0 14px;
   border: 1px solid var(--editor-rule);
   border-radius: 999px;
-  background: var(--editor-fill);
-  font-size: 16px;
-  cursor: pointer;
+  background: transparent;
 }
 
-.entry-area :is(img, svg) {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
+.entry-area summary {
+  list-style: none;
 }
 
-.entry-area img {
-  left: 18px;
+.entry-area summary::-webkit-details-marker {
+  display: none;
 }
 
-.entry-area svg {
-  right: 18px;
-  width: 18px;
-  height: 18px;
+.entry-area.entry-edit-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.entry-date-control input {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
 }
 
 .entry-canvas .entry-mic {
@@ -249,34 +248,28 @@
   font-weight: 500;
 }
 
-.entry-page button,
-.entry-page .sidebar-new-entry summary,
-.entry-area select {
+.entry-page button {
   transition: background-color 0.2s ease, border-color 0.2s ease,
     box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
-.entry-page :is(.sidebar-new-entry summary, .profile-button, .entry-save, .entry-mic),
-.entry-area select {
+.entry-page :is(.profile-button, .entry-save, .entry-mic) {
   box-shadow: var(--editor-button-shadow);
 }
 
-.entry-page :is(.sidebar-new-entry summary, .profile-button, .entry-save):hover {
+.entry-page :is(.profile-button, .entry-save):hover {
   box-shadow: var(--editor-button-hover-shadow);
   opacity: 0.92;
 }
 
-.entry-page :is(.icon-button, .entry-mic, .entry-more, .entry-tools button):hover,
-.entry-area select:hover {
+.entry-page :is(.icon-button, .entry-mic, .entry-more, .entry-tools button):hover {
   border-color: var(--editor-mic-rule);
   background-color: var(--accent-soft);
   box-shadow: var(--editor-button-hover-shadow);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .entry-page button,
-  .entry-page .sidebar-new-entry summary,
-  .entry-area select {
+  .entry-page button {
     transition: none;
   }
 }
@@ -361,26 +354,18 @@
 }
 
 @media (max-width: 650px) {
-  .entry-page .app-layout {
+  .entry-page .app-layout:not(.sidebar-collapsed) {
     flex-direction: column;
     min-height: auto;
   }
 
   .entry-page .sidebar {
     width: auto;
-    padding-block: 10px;
+    padding-block: 12px;
     border-right: 0;
   }
 
-  .entry-page .sidebar-actions {
-    margin-bottom: 6px;
-  }
-
-  .entry-page .sidebar-nav ul {
+  .entry-page .app-layout:not(.sidebar-collapsed) .sidebar-nav ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .entry-canvas {
-    margin-left: 10px;
   }
 }
