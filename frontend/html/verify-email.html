@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verify your email — IntelliDiary</title>
+  <script src="/frontend/js/shared/theme.js"></script>
+  <script type="module" src="/frontend/js/verify-email.js"></script>
+  <link rel="icon" type="image/svg+xml" href="/frontend/icons/intellidiary-favicon.svg" />
+  <link rel="stylesheet" href="/frontend/css/common.css" />
+  <link rel="stylesheet" href="/frontend/css/verify-email.css" />
+</head>
+<body class="authentication-page verify-email-page">
+  <button type="button" class="theme-switch" id="theme-switch" role="switch"
+    aria-label="Dark theme" aria-checked="false" data-theme-toggle>
+    <span aria-hidden="true">☀</span>
+    <span aria-hidden="true">☾</span>
+  </button>
+
+  <main class="auth-panel">
+    <h1 class="auth-brand">
+      <span class="verification-logo" aria-hidden="true"></span>
+      IntelliDiary
+    </h1>
+    <h2>Verify your email</h2>
+    <p class="auth-subtitle" id="verify-email-instructions">
+      Enter the 6-digit code we sent to your email address.
+    </p>
+
+    <div class="auth-form">
+      <form id="verify-email-form" class="auth-form">
+        <div class="otp-inputs" role="group" aria-label="Verification code"
+          aria-describedby="verify-email-instructions">
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 1 of 6" />
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2 of 6" />
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3 of 6" />
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4 of 6" />
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5 of 6" />
+          <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6 of 6" />
+        </div>
+
+        <p class="verification-expiry" id="verification-expiry" hidden>
+          The code expires in <strong><time id="verification-time">05:00</time></strong>.
+        </p>
+        <button type="submit" class="primary" id="verify-email-button" disabled>Verify email</button>
+        <p id="verification-status" role="status"></p>
+      </form>
+
+      <p class="verification-resend">
+        Didn’t receive the code? <button type="button" id="resend-code" disabled>Resend code</button>
+      </p>
+
+      <form id="verification-back" action="/frontend/html/authentication.html" method="get">
+        <button type="submit" class="ghost">Back to sign in</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

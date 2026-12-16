@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, RedirectResponse
@@ -21,13 +22,16 @@ from groq import APIError
 from httpx import HTTPError
 from itsdangerous import BadData, URLSafeTimedSerializer
 from joserfc.errors import JoseError
-from psycopg import Error as DatabaseError
+from psycopg import Connection, Error as DatabaseError
+from psycopg.rows import DictRow
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.middleware.sessions import SessionMiddleware
 
 from backend.accounts import get_or_create_google_user, register_user
 from backend.ai.extractor import DiaryExtractor
 from backend.ai.generation_service import GenerationService
+from backend.email_service import send_verification_email
+from backend.otp_service import generate_otp, hash_otp
 from backend.schema import Category, Entry, EntryType
 from backend.service import (
     EntryEmbeddingError,
@@ -38,7 +42,11 @@ from backend.service import (
 )
 from backend.store import DiaryStore
 
-AUTH_SECRET = os.getenv("INTELLIDIARY_AUTH_SECRET", "dev-secret-change-in-prod")
+load_dotenv()
+AUTH_SECRET = os.getenv("INTELLIDIARY_AUTH_SECRET")
+if not AUTH_SECRET or AUTH_SECRET == "dev-secret-change-in-prod":
+    raise RuntimeError("Set INTELLIDIARY_AUTH_SECRET to a private value.")
+
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "")
@@ -54,9 +62,6 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="IntelliDiary")
 oauth = OAuth()
 if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI:
-    if not AUTH_SECRET or AUTH_SECRET == "dev-secret-change-in-prod":
-        raise RuntimeError("Set INTELLIDIARY_AUTH_SECRET to a private value for Google sign-in.")
-
     app.add_middleware(
         SessionMiddleware,
         secret_key=AUTH_SECRET,
@@ -90,7 +95,13 @@ def _verify_password(password: str, stored_hash: str) -> bool:
 
 
 def _create_token(user_id: int, email: str) -> str:
-    payload = {"uid": user_id, "email": email, "exp": int(time.time()) + TOKEN_TTL_SECONDS}
+    """Sign a token issued after email verification."""
+    payload = {
+        "uid": user_id,
+        "email": email,
+        "email_verified": True,
+        "exp": int(time.time()) + TOKEN_TTL_SECONDS,
+    }
     encoded = base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("utf-8")
     sig = hmac.new(
         AUTH_SECRET.encode("utf-8"), encoded.encode("utf-8"), hashlib.sha256
@@ -117,14 +128,35 @@ def _decode_token(token: str) -> dict[str, Any]:
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_auth),
 ) -> dict[str, Any]:
+    """Resolve a bearer token for an account with a verified email."""
     if credentials is None:
         raise HTTPException(status_code=401, detail="Missing Bearer token")
-    return _decode_token(credentials.credentials.strip())
+    user = _decode_token(credentials.credentials.strip())
+    if user.get("email_verified") is not True:
+        raise HTTPException(status_code=401, detail="Sign in again to continue")
+    _require_verified_email(user["uid"], user["email"])
+    return user
+
+
+def _require_verified_email(user_id: int, email: str) -> None:
+    """Require the token or Google handoff to match a verified account."""
+    with store._connect() as conn:
+        row = conn.execute(
+            "SELECT email_verified FROM users WHERE id = %s AND email = %s", (user_id, email)
+        ).fetchone()
+    if row is None or not row["email_verified"]:
+        raise HTTPException(status_code=403, detail="Email verification required")
 
 
 class AuthRequest(BaseModel):
     email: str = Field(..., min_length=3)
     password: str = Field(..., min_length=6)
+
+
+class VerifyEmailRequest(AuthRequest):
+    """Credentials and the six-digit code sent to the account email."""
+
+    otp: str = Field(pattern=r"^[0-9]{6}$", min_length=6, max_length=6)
 
 
 class ExtractEntryRequest(BaseModel):
@@ -166,23 +198,80 @@ class RagRecallRequest(BaseModel):
 
 @app.post("/api/auth/signup")
 def signup(req: AuthRequest) -> dict[str, Any]:
+    """Register a password account and send its first verification code."""
     email = req.email.strip().lower()
     with store._connect() as conn:
         user_id = register_user(conn, email, req.password)
         if user_id is None:
             raise HTTPException(status_code=409, detail="Email already registered")
-    return {"token": _create_token(user_id, email), "user_id": user_id, "email": email}
+        _send_email_otp(conn, user_id, email)
+    return {"verification_required": True, "user_id": user_id, "email": email}
+
+
+def _password_account(req: AuthRequest) -> DictRow:
+    """Resolve an account after validating its password."""
+    email = req.email.strip().lower()
+    with store._connect() as conn:
+        row = conn.execute(
+            "SELECT id, email, password_hash, email_verified FROM users WHERE email = %s", (email,)
+        ).fetchone()
+    if not row or not row["password_hash"] or not _verify_password(req.password, row["password_hash"]):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    return row
+
+
+def _send_email_otp(conn: Connection[DictRow], user_id: int, email: str) -> None:
+    """Save and send a code, rolling back the caller's transaction on failure."""
+    otp = generate_otp()
+    try:
+        otp_hash = hash_otp(user_id, otp)
+        result = store.save_email_verification(conn, user_id, otp_hash)
+        if result == "cooldown":
+            raise HTTPException(status_code=429, detail="Wait 60 seconds between verification emails")
+        if result == "unavailable":
+            raise HTTPException(status_code=409, detail="Email verification is unavailable for this account")
+        send_verification_email(email, otp)
+    except RuntimeError as exc:
+        logger.error("Unable to prepare or send a verification email")
+        raise HTTPException(status_code=503, detail="Could not send verification email. Try again.") from exc
+
+
+@app.post("/api/auth/verify-email")
+def verify_email(req: VerifyEmailRequest) -> dict[str, Any]:
+    """Verify an email code and issue a token after the transaction commits."""
+    row = _password_account(req)
+    try:
+        result = store.verify_email_otp(row["id"], req.otp)
+    except RuntimeError as exc:
+        logger.error("Unable to check an email verification code")
+        raise HTTPException(status_code=503, detail="Email verification is temporarily unavailable") from exc
+
+    if result == "locked":
+        raise HTTPException(status_code=429, detail="Too many incorrect attempts. Request a new code.")
+    if result == "expired":
+        raise HTTPException(status_code=400, detail="Verification code is missing or expired. Request a new code.")
+    if result == "invalid":
+        raise HTTPException(status_code=400, detail="Incorrect verification code")
+    if result == "unavailable":
+        raise HTTPException(status_code=409, detail="Email verification is unavailable for this account")
+    return {"token": _create_token(row["id"], row["email"]), "user_id": row["id"], "email": row["email"]}
+
+
+@app.post("/api/auth/resend-verification")
+def resend_verification(req: AuthRequest) -> dict[str, bool]:
+    """Send a replacement verification code after the resend cooldown."""
+    row = _password_account(req)
+    with store._connect() as conn:
+        _send_email_otp(conn, row["id"], row["email"])
+    return {"verification_required": True}
 
 
 @app.post("/api/auth/login")
 def login(req: AuthRequest) -> dict[str, Any]:
-    email = req.email.strip().lower()
-    with store._connect() as conn:
-        row = conn.execute(
-            "SELECT id, email, password_hash FROM users WHERE email = %s", (email,)
-        ).fetchone()
-    if not row or not row["password_hash"] or not _verify_password(req.password, row["password_hash"]):
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+    """Issue a token for a verified password account."""
+    row = _password_account(req)
+    if not row["email_verified"]:
+        raise HTTPException(status_code=403, detail="Email verification required")
     return {
         "token": _create_token(row["id"], row["email"]),
         "user_id": row["id"],
@@ -275,6 +364,7 @@ def complete_google_login(request: Request, response: Response) -> dict[str, Any
     except BadData as exc:
         raise HTTPException(status_code=401, detail="Google sign-in expired. Start again.") from exc
 
+    _require_verified_email(user_id, email)
     response.delete_cookie(
         GOOGLE_HANDOFF_COOKIE,
         path=GOOGLE_HANDOFF_PATH,

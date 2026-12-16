@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>IntelliDiary — Quiet Notes & Recall</title>
   <script src="/frontend/js/shared/theme.js"></script>
-  <script defer src="/frontend/js/pages/authentication.js"></script>
+  <script type="module" src="/frontend/js/pages/authentication.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const password = document.getElementById('password');
@@ -21,6 +21,7 @@
   </script>
   <link rel="icon" type="image/svg+xml" href="/frontend/icons/intellidiary-favicon.svg" />
   <link rel="stylesheet" href="/frontend/css/common.css" />
+  <link rel="stylesheet" href="/frontend/css/verify-email.css" />
 </head>
 <body class="authentication-page">
   <div class="container">
@@ -64,7 +65,7 @@
       <div class="auth-divider">
         <span>or</span>
       </div>
-      <div class="auth-form">
+      <form id="auth-form" class="auth-form" novalidate>
 
         <label for="email">Email</label>
         <input id="email" type="email" placeholder="you@example.com" />
@@ -77,10 +78,10 @@
           </button>
         </div>
 
-        <button class="primary" id="sign-in">Sign in</button>
-        <button class="ghost" id="create-account">Create account</button>
+        <button type="submit" class="primary" id="sign-in">Sign in</button>
+        <button type="button" class="ghost" id="create-account">Create account</button>
 
-      </div>
+      </form>
 
       <p id="auth-status" class="error-text" aria-live="polite"></p>
     </section>

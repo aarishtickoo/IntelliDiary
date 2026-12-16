@@ -27,15 +27,22 @@ def register_user(conn: Connection[DictRow], email: str, password: str) -> int |
 def get_or_create_google_user(
     conn: Connection[DictRow], subject: str, email: str
 ) -> tuple[int, str] | None:
-    """Resolve a Google subject or create an account if its email is available."""
-    lookup = "SELECT id, email FROM users WHERE google_subject = %s"
+    """Resolve a verified Google subject without linking accounts by email."""
+    conn.execute(
+        """
+        UPDATE users SET email_verified = TRUE
+        WHERE google_subject = %s AND email = %s AND NOT email_verified
+        """,
+        (subject, email),
+    )
+    lookup = "SELECT id, email FROM users WHERE google_subject = %s AND email_verified"
     row = conn.execute(lookup, (subject,)).fetchone()
     if row is not None:
         return row["id"], row["email"]
 
     row = conn.execute(
         """
-        INSERT INTO users (email, google_subject) VALUES (%s, %s)
+        INSERT INTO users (email, google_subject, email_verified) VALUES (%s, %s, TRUE)
         ON CONFLICT DO NOTHING
         RETURNING id, email
         """,

@@ -13,10 +13,14 @@ from psycopg import sql
 from psycopg.rows import DictRow, dict_row
 from psycopg.types.json import Jsonb
 
+from backend.otp_service import verify_otp
 from backend.schema import Category, Entry, EntryLikedItems, EntryType, ExtractedLikedItem
 
 EMBEDDING_DIMENSIONS = 384
 MIN_SIMILARITY = 0.20
+OTP_EXPIRY_SECONDS = 300
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_SECONDS = 60
 
 
 class DiaryStore:
@@ -45,15 +49,25 @@ class DiaryStore:
                     email TEXT NOT NULL UNIQUE,
                     password_hash TEXT,
                     google_subject TEXT,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    email_verified BOOLEAN NOT NULL DEFAULT FALSE
                 );
 
                 ALTER TABLE users
                     ADD COLUMN IF NOT EXISTS google_subject TEXT,
+                    ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE,
                     ALTER COLUMN password_hash DROP NOT NULL;
 
                 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_subject
                     ON users (google_subject);
+
+                CREATE TABLE IF NOT EXISTS email_verifications (
+                    user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                    otp_hash TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    expires_at TIMESTAMPTZ NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0)
+                );
 
                 CREATE TABLE IF NOT EXISTS entries (
                     id TEXT PRIMARY KEY NOT NULL,
@@ -114,6 +128,65 @@ class DiaryStore:
 
                 """
             )
+
+    def save_email_verification(
+        self, conn: psycopg.Connection[DictRow], user_id: int, otp_hash: str
+    ) -> str:
+        """Save a new code for an unverified user when the cooldown allows it."""
+        user = conn.execute(
+            "SELECT email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
+        ).fetchone()
+        if user is None or user["email_verified"]:
+            return "unavailable"
+
+        row = conn.execute(
+            """
+            INSERT INTO email_verifications (user_id, otp_hash, created_at, expires_at)
+            VALUES (%s, %s, clock_timestamp(), clock_timestamp() + %s * INTERVAL '1 second')
+            ON CONFLICT (user_id) DO UPDATE SET
+                otp_hash = EXCLUDED.otp_hash,
+                created_at = EXCLUDED.created_at,
+                expires_at = EXCLUDED.expires_at,
+                attempts = 0
+            WHERE email_verifications.created_at <=
+                EXCLUDED.created_at - %s * INTERVAL '1 second'
+            RETURNING user_id
+            """,
+            (user_id, otp_hash, OTP_EXPIRY_SECONDS, OTP_RESEND_SECONDS),
+        ).fetchone()
+        return "saved" if row is not None else "cooldown"
+
+    def verify_email_otp(self, user_id: int, otp: str) -> str:
+        """Commit a failed attempt or consume the code and verify the email atomically."""
+        with self._connect() as conn:
+            # Resends and verification both lock the user before touching the code.
+            user = conn.execute(
+                "SELECT email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
+            ).fetchone()
+            if user is None or user["email_verified"]:
+                return "unavailable"
+
+            row = conn.execute(
+                """
+                SELECT otp_hash, attempts, expires_at <= clock_timestamp() AS expired
+                FROM email_verifications WHERE user_id = %s
+                """,
+                (user_id,),
+            ).fetchone()
+            if row is None or row["expired"]:
+                return "expired"
+            if row["attempts"] >= OTP_MAX_ATTEMPTS:
+                return "locked"
+            if not verify_otp(user_id, otp, row["otp_hash"]):
+                conn.execute(
+                    "UPDATE email_verifications SET attempts = attempts + 1 WHERE user_id = %s",
+                    (user_id,),
+                )
+                return "locked" if row["attempts"] + 1 == OTP_MAX_ATTEMPTS else "invalid"
+
+            conn.execute("UPDATE users SET email_verified = TRUE WHERE id = %s", (user_id,))
+            conn.execute("DELETE FROM email_verifications WHERE user_id = %s", (user_id,))
+            return "verified"
 
     def create_entry(
         self, user_id: int, entry: Entry, *, connection: psycopg.Connection[DictRow] | None = None

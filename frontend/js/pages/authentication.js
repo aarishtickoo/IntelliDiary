@@ -1,3 +1,5 @@
+import { showEmailVerification } from "../verify-email.js";
+
 (() => {
   const dashboardUrl = "/frontend/html/dashboard.html";
   const url = new URL(window.location.href);
@@ -11,6 +13,8 @@
   const emailInput = document.getElementById("email");
   const passwordInput = document.getElementById("password");
   const status = document.getElementById("auth-status");
+  const signInButton = document.getElementById("sign-in");
+  const signupButton = document.getElementById("create-account");
 
   function finishSignIn(data) {
     localStorage.setItem("id_email", data.email);
@@ -19,23 +23,34 @@
   }
 
   async function authenticate(action) {
-    status.textContent = "";
+    if (signInButton.disabled) return;
+    const credentials = { email: emailInput.value.trim(), password: passwordInput.value };
+    signInButton.disabled = signupButton.disabled = true;
+    status.textContent = action === "signup" ? "Creating account…" : "Signing in…";
 
     try {
       const response = await fetch(`/api/auth/${action}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: emailInput.value.trim(),
-          password: passwordInput.value
-        })
+        body: JSON.stringify(credentials)
       });
       const data = await response.json();
+      const needsVerification = response.ok && data.verification_required;
+      const unverifiedLogin = action === "login" && response.status === 403
+        && data.detail === "Email verification required";
+      if (needsVerification || unverifiedLogin) {
+        passwordInput.value = "";
+        await showEmailVerification(credentials, needsVerification, finishSignIn);
+        return;
+      }
       if (!response.ok) throw new Error(data.detail || JSON.stringify(data));
 
       finishSignIn(data);
     } catch (error) {
+      credentials.password = "";
       status.textContent = error.message;
+    } finally {
+      signInButton.disabled = signupButton.disabled = false;
     }
   }
 
@@ -54,8 +69,11 @@
   document.getElementById("google-sign-in").addEventListener("click", () => {
     window.location.assign("/api/auth/google/login");
   });
-  document.getElementById("sign-in").addEventListener("click", () => authenticate("login"));
-  document.getElementById("create-account").addEventListener("click", () => authenticate("signup"));
+  document.getElementById("auth-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    authenticate("login");
+  });
+  signupButton.addEventListener("click", () => authenticate("signup"));
 
   if (googleResult) {
     url.searchParams.delete("google");
