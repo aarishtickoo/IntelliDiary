@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Verify reset code — IntelliDiary</title>
+  <script src="/frontend/js/shared/theme.js"></script>
+  <script type="module" src="/frontend/js/pages/password-reset.js"></script>
+  <link rel="icon" type="image/svg+xml" href="/frontend/icons/intellidiary-favicon.svg" />
+  <link rel="stylesheet" href="/frontend/css/common.css" />
+  <link rel="stylesheet" href="/frontend/css/verify-email.css" />
+</head>
+<body class="authentication-page password-reset-page">
+  <button type="button" class="theme-switch" id="theme-switch" role="switch"
+    aria-label="Dark theme" aria-checked="false" data-theme-toggle>
+    <span aria-hidden="true">☀</span>
+    <span aria-hidden="true">☾</span>
+  </button>
+
+  <main class="auth-panel">
+    <h1 class="auth-brand">
+      <span class="verification-logo" aria-hidden="true"></span>
+      IntelliDiary
+    </h1>
+    <h2>Verify reset code</h2>
+    <p class="auth-subtitle" id="reset-code-instructions">Enter the 6-digit code sent to your email address.</p>
+
+    <form id="verify-reset-code-form" class="auth-form">
+      <div class="otp-inputs" role="group" aria-label="Password reset code"
+        aria-describedby="reset-code-instructions">
+        <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 1 of 6" />
+        <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2 of 6" />
+        <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3 of 6" />
+        <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4 of 6" />
+        <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5 of 6" />
+        <input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6 of 6" />
+      </div>
+
+      <p class="verification-expiry">The code expires in <strong><time datetime="PT5M">05:00</time></strong>.</p>
+      <button type="submit" class="primary" disabled>Verify code</button>
+      <p class="reset-status" role="status"></p>
+
+      <p class="verification-resend">
+        Didn’t receive the code? <button type="button" id="resend-reset-code" disabled>Resend code</button>
+      </p>
+      <a class="auth-link" href="/frontend/html/authentication.html">Back to sign in</a>
+    </form>
+  </main>
+</body>
+</html>

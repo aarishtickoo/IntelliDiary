@@ -7,19 +7,24 @@ from psycopg import Connection
 from psycopg.rows import DictRow
 
 
-def register_user(conn: Connection[DictRow], email: str, password: str) -> int | None:
-    """Register a new account, returning None if the email is already registered."""
+def hash_password(password: str) -> str:
+    """Hash a password in the format used by password sign-in."""
     salt = os.urandom(16).hex()
     digest = hashlib.pbkdf2_hmac(
         "sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000
     ).hex()
+    return f"{salt}${digest}"
+
+
+def register_user(conn: Connection[DictRow], email: str, password: str) -> int | None:
+    """Register a new account, returning None if the email is already registered."""
     row = conn.execute(
         """
         INSERT INTO users (email, password_hash) VALUES (%s, %s)
         ON CONFLICT (email) DO NOTHING
         RETURNING id
         """,
-        (email, f"{salt}${digest}"),
+        (email, hash_password(password)),
     ).fetchone()
     return row["id"] if row is not None else None
 

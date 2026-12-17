@@ -1,4 +1,5 @@
 import { showEmailVerification } from "../verify-email.js";
+import { setupPasswordToggles } from "../shared/auth-controls.js";
 
 (() => {
   const dashboardUrl = "/frontend/html/dashboard.html";
@@ -15,6 +16,7 @@ import { showEmailVerification } from "../verify-email.js";
   const status = document.getElementById("auth-status");
   const signInButton = document.getElementById("sign-in");
   const signupButton = document.getElementById("create-account");
+  setupPasswordToggles(document.getElementById("auth-form"));
 
   function finishSignIn(data) {
     localStorage.setItem("id_email", data.email);

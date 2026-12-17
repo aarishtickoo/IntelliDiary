@@ -1,3 +1,7 @@
+import {
+  OTP_EXPIRY_MS, RESEND_COOLDOWN_MS, formatCountdown, secondsRemaining, setupOtpInputs
+} from "./shared/auth-controls.js";
+
 const verificationUrl = "/frontend/html/verify-email.html";
 const signInUrl = "/frontend/html/authentication.html";
 
@@ -16,7 +20,7 @@ export async function showEmailVerification(credentials, codeSent, finishSignIn)
   window.history.pushState(null, "", verificationUrl);
 
   const form = panel.querySelector("#verify-email-form");
-  const otpInputs = form.querySelectorAll(".otp-inputs input");
+  const otpInputs = setupOtpInputs(form);
   const verifyButton = form.querySelector("#verify-email-button");
   const resendButton = panel.querySelector("#resend-code");
   const expiry = form.querySelector("#verification-expiry");
@@ -35,11 +39,10 @@ export async function showEmailVerification(credentials, codeSent, finishSignIn)
 
   function updateControls() {
     const now = Date.now();
-    const secondsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
-    const cooldown = Math.max(0, Math.ceil((resendAt - now) / 1000));
+    const secondsLeft = secondsRemaining(expiresAt, now);
+    const cooldown = secondsRemaining(resendAt, now);
     expiry.hidden = !expiresAt;
-    time.textContent = [Math.floor(secondsLeft / 60), secondsLeft % 60]
-      .map(value => String(value).padStart(2, "0")).join(":");
+    time.textContent = formatCountdown(secondsLeft);
     verifyButton.disabled = busy || locked || (expiresAt > 0 && secondsLeft === 0);
     resendButton.disabled = busy || cooldown > 0;
     resendButton.textContent = cooldown ? `Resend code (${cooldown}s)` : "Resend code";
@@ -47,8 +50,8 @@ export async function showEmailVerification(credentials, codeSent, finishSignIn)
 
   function startTimers() {
     const now = Date.now();
-    expiresAt = now + 5 * 60 * 1000;
-    resendAt = now + 60 * 1000;
+    expiresAt = now + OTP_EXPIRY_MS;
+    resendAt = now + RESEND_COOLDOWN_MS;
     locked = false;
   }
 
@@ -70,7 +73,7 @@ export async function showEmailVerification(credentials, codeSent, finishSignIn)
       if (!response.ok) {
         if (response.status === 429) {
           if (verifying) locked = true;
-          else resendAt = Date.now() + 60 * 1000;
+          else resendAt = Date.now() + RESEND_COOLDOWN_MS;
         }
         const detail = Array.isArray(data.detail)
           ? data.detail.map(error => error.msg).join(" ")
@@ -95,33 +98,6 @@ export async function showEmailVerification(credentials, codeSent, finishSignIn)
       if (!controller.signal.aborted) updateControls();
     }
   }
-
-  otpInputs.forEach((input, index) => {
-    input.addEventListener("input", event => {
-      input.value = input.value.replace(/[^0-9]/g, "").slice(0, 1);
-      if (event.inputType === "deleteContentBackward") {
-        otpInputs[index - 1]?.focus();
-      } else if (input.value) {
-        otpInputs[index + 1]?.focus();
-      }
-    });
-
-    input.addEventListener("keydown", event => {
-      if (event.key === "Backspace") {
-        event.preventDefault();
-        input.value = "";
-        otpInputs[index - 1]?.focus();
-      }
-    });
-
-    input.addEventListener("paste", event => {
-      const digits = event.clipboardData.getData("text").replace(/[^0-9]/g, "");
-      if (digits.length !== otpInputs.length) return;
-      event.preventDefault();
-      otpInputs.forEach((box, position) => { box.value = digits[position]; });
-      otpInputs[otpInputs.length - 1].focus();
-    });
-  });
 
   form.addEventListener("submit", event => {
     event.preventDefault();

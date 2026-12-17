@@ -29,10 +29,23 @@ let's refine the UI page by page.
 - instead of hardcoding what categories are available in the backend allow users to add their own categoiries. 
 - date.  
 
+Important: 
 [ ] Forgot password and password reset
 [ ] Secure Google account linking
 [ ] Hourly OTP resend limits and broader rate limiting
 
 3. AI: 
-- RAG evaluation framework. 
-- hybrid search 
+[ ] Semantic search evaluation
+[ ] RAG evaluation
+[ ] Improve retrieval and generation quality
+
+4. Deployment
+
+[ ] SES production access approval
+[ ] Configure SES bounce and complaint handling
+[ ] Provision AWS infrastructure
+[ ] Deploy FastAPI and PostgreSQL
+[ ] Configure domain routing and HTTPS
+[ ] Configure production Google OAuth credentials
+[ ] Database backups and application monitoring
+[ ] Production end-to-end testing

@@ -6,19 +6,6 @@
   <title>IntelliDiary — Quiet Notes & Recall</title>
   <script src="/frontend/js/shared/theme.js"></script>
   <script type="module" src="/frontend/js/pages/authentication.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      const password = document.getElementById('password');
-      const toggle = document.getElementById('toggle-password');
-      const eye = document.getElementById('password-eye');
-      toggle.addEventListener('click', () => {
-        const isHidden = password.type === 'password';
-        password.type = isHidden ? 'text' : 'password';
-        eye.src = `/frontend/icons/${isHidden ? 'eye' : 'eye-off'}.svg`;
-        toggle.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
-      });
-    });
-  </script>
   <link rel="icon" type="image/svg+xml" href="/frontend/icons/intellidiary-favicon.svg" />
   <link rel="stylesheet" href="/frontend/css/common.css" />
   <link rel="stylesheet" href="/frontend/css/verify-email.css" />
@@ -73,10 +60,12 @@
         <label for="password">Password</label>
         <div class="password-wrapper">
           <input id="password" type="password">
-          <button type="button" id="toggle-password" aria-label="Show password">
+          <button type="button" class="password-toggle" id="toggle-password"
+            aria-label="Show password" aria-controls="password">
             <img id="password-eye" src="/frontend/icons/eye-off.svg" alt="">
           </button>
         </div>
+        <a class="auth-link forgot-password-link" href="/frontend/html/forgot-password.html">Forgot password?</a>
 
         <button type="submit" class="primary" id="sign-in">Sign in</button>
         <button type="button" class="ghost" id="create-account">Create account</button>

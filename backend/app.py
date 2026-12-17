@@ -13,7 +13,7 @@ from typing import Any
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -30,7 +30,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from backend.accounts import get_or_create_google_user, register_user
 from backend.ai.extractor import DiaryExtractor
 from backend.ai.generation_service import GenerationService
-from backend.email_service import send_verification_email
+from backend.email_service import send_password_reset_email, send_verification_email
 from backend.otp_service import generate_otp, hash_otp
 from backend.schema import Category, Entry, EntryType
 from backend.service import (
@@ -94,12 +94,13 @@ def _verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(candidate, digest)
 
 
-def _create_token(user_id: int, email: str) -> str:
+def _create_token(user_id: int, email: str, session_version: int) -> str:
     """Sign a token issued after email verification."""
     payload = {
         "uid": user_id,
         "email": email,
         "email_verified": True,
+        "session_version": session_version,
         "exp": int(time.time()) + TOKEN_TTL_SECONDS,
     }
     encoded = base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("utf-8")
@@ -110,6 +111,7 @@ def _create_token(user_id: int, email: str) -> str:
 
 
 def _decode_token(token: str) -> dict[str, Any]:
+    """Validate the signature and expiry of an IntelliDiary bearer token."""
     try:
         encoded, sig = token.split(".", 1)
     except ValueError as exc:
@@ -134,18 +136,21 @@ def get_current_user(
     user = _decode_token(credentials.credentials.strip())
     if user.get("email_verified") is not True:
         raise HTTPException(status_code=401, detail="Sign in again to continue")
-    _require_verified_email(user["uid"], user["email"])
+    _require_verified_session(user["uid"], user["email"], user.get("session_version", 0))
     return user
 
 
-def _require_verified_email(user_id: int, email: str) -> None:
-    """Require the token or Google handoff to match a verified account."""
+def _require_verified_session(user_id: int, email: str, session_version: int) -> None:
+    """Require a verified account and its current session version."""
     with store._connect() as conn:
         row = conn.execute(
-            "SELECT email_verified FROM users WHERE id = %s AND email = %s", (user_id, email)
+            "SELECT email_verified, session_version FROM users WHERE id = %s AND email = %s",
+            (user_id, email),
         ).fetchone()
     if row is None or not row["email_verified"]:
         raise HTTPException(status_code=403, detail="Email verification required")
+    if row["session_version"] != session_version:
+        raise HTTPException(status_code=401, detail="Session expired. Sign in again.")
 
 
 class AuthRequest(BaseModel):
@@ -157,6 +162,25 @@ class VerifyEmailRequest(AuthRequest):
     """Credentials and the six-digit code sent to the account email."""
 
     otp: str = Field(pattern=r"^[0-9]{6}$", min_length=6, max_length=6)
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Account email for a password reset request."""
+
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^\x00]+$")
+
+
+class VerifyResetCodeRequest(ForgotPasswordRequest):
+    """Account email and the six-digit password reset code."""
+
+    otp: str = Field(pattern=r"^[0-9]{6}$", min_length=6, max_length=6)
+
+
+class ResetPasswordRequest(ForgotPasswordRequest):
+    """Account email, reset token, and replacement password."""
+
+    reset_token: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=1024)
 
 
 class ExtractEntryRequest(BaseModel):
@@ -213,7 +237,11 @@ def _password_account(req: AuthRequest) -> DictRow:
     email = req.email.strip().lower()
     with store._connect() as conn:
         row = conn.execute(
-            "SELECT id, email, password_hash, email_verified FROM users WHERE email = %s", (email,)
+            """
+            SELECT id, email, password_hash, email_verified, session_version
+            FROM users WHERE email = %s
+            """,
+            (email,),
         ).fetchone()
     if not row or not row["password_hash"] or not _verify_password(req.password, row["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
@@ -254,7 +282,11 @@ def verify_email(req: VerifyEmailRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Incorrect verification code")
     if result == "unavailable":
         raise HTTPException(status_code=409, detail="Email verification is unavailable for this account")
-    return {"token": _create_token(row["id"], row["email"]), "user_id": row["id"], "email": row["email"]}
+    return {
+        "token": _create_token(row["id"], row["email"], row["session_version"]),
+        "user_id": row["id"],
+        "email": row["email"],
+    }
 
 
 @app.post("/api/auth/resend-verification")
@@ -273,10 +305,93 @@ def login(req: AuthRequest) -> dict[str, Any]:
     if not row["email_verified"]:
         raise HTTPException(status_code=403, detail="Email verification required")
     return {
-        "token": _create_token(row["id"], row["email"]),
+        "token": _create_token(row["id"], row["email"], row["session_version"]),
         "user_id": row["id"],
         "email": row["email"],
     }
+
+
+def _password_reset_user_id(conn: Connection[DictRow], email: str) -> int | None:
+    """Find the verified password account eligible for a reset."""
+    row = conn.execute(
+        """
+        SELECT id FROM users
+        WHERE email = %s AND email_verified AND password_hash IS NOT NULL
+        """,
+        (email,),
+    ).fetchone()
+    return row["id"] if row is not None else None
+
+
+def _allow_password_reset_request(action: str, email: str, request: Request) -> bool:
+    """Apply reset limits using the client address provided by the ASGI server."""
+    ip = request.client.host if request.client is not None else "unknown"
+    return store.allow_password_reset_request(action, email, ip)
+
+
+def _send_password_reset_otp(email: str) -> None:
+    """Save and send a reset code in the background, rolling back on delivery failure."""
+    try:
+        with store._connect() as conn:
+            user_id = _password_reset_user_id(conn, email)
+            if user_id is None:
+                return
+            otp = generate_otp()
+            otp_hash = hash_otp(user_id, otp, purpose="password_reset")
+            if store.save_password_reset(conn, user_id, otp_hash) == "saved":
+                send_password_reset_email(email, otp)
+    except (DatabaseError, KeyError, RuntimeError):
+        logger.error("Unable to prepare or send a password reset email")
+
+
+@app.post("/api/auth/forgot-password", status_code=202)
+def forgot_password(
+    req: ForgotPasswordRequest, request: Request, background_tasks: BackgroundTasks
+) -> dict[str, str]:
+    """Accept a reset request without revealing account eligibility or delivery status."""
+    email = req.email.strip().lower()
+    if _allow_password_reset_request("forgot-password", email, request):
+        background_tasks.add_task(_send_password_reset_otp, email)
+    return {"message": "If the account is eligible, a password reset code will be sent."}
+
+
+@app.post("/api/auth/verify-reset-code")
+def verify_reset_code(
+    req: VerifyResetCodeRequest, request: Request, response: Response
+) -> dict[str, str]:
+    """Exchange a valid password reset code for a single-use reset token."""
+    email = req.email.strip().lower()
+    if not _allow_password_reset_request("verify-reset-code", email, request):
+        raise HTTPException(status_code=429, detail="Too many password reset requests. Try again later.")
+
+    with store._connect() as conn:
+        user_id = _password_reset_user_id(conn, email)
+    if user_id is not None:
+        try:
+            _, token = store.issue_password_reset_token(user_id, req.otp)
+        except RuntimeError as exc:
+            logger.error("Unable to check a password reset code")
+            raise HTTPException(status_code=503, detail="Password reset is temporarily unavailable") from exc
+        if token is not None:
+            response.headers["Cache-Control"] = "no-store"
+            return {"reset_token": token}
+    raise HTTPException(status_code=400, detail="Invalid or expired password reset code.")
+
+
+@app.post("/api/auth/reset-password", status_code=204)
+def reset_password(req: ResetPasswordRequest, request: Request) -> Response:
+    """Set a new password and invalidate existing sessions using a valid reset token."""
+    email = req.email.strip().lower()
+    if not _allow_password_reset_request("reset-password", email, request):
+        raise HTTPException(status_code=429, detail="Too many password reset requests. Try again later.")
+
+    with store._connect() as conn:
+        user_id = _password_reset_user_id(conn, email)
+    if user_id is None or not store.update_password_with_reset_token(
+        user_id, req.reset_token, req.new_password
+    ):
+        raise HTTPException(status_code=400, detail="Invalid or expired password reset token.")
+    return Response(status_code=204)
 
 
 @app.get("/api/auth/google/login", response_class=RedirectResponse, status_code=302)
@@ -291,10 +406,17 @@ async def google_login(request: Request) -> RedirectResponse:
     return response
 
 
-def _resolve_google_user(subject: str, email: str) -> tuple[int, str] | None:
-    """Resolve the account in a single PostgreSQL transaction."""
+def _resolve_google_user(subject: str, email: str) -> tuple[int, str, int] | None:
+    """Resolve the Google account and bind the handoff to its session version."""
     with store._connect() as conn:
-        return get_or_create_google_user(conn, subject, email)
+        account = get_or_create_google_user(conn, subject, email)
+        if account is None:
+            return None
+        user_id, account_email = account
+        row = conn.execute(
+            "SELECT session_version FROM users WHERE id = %s", (user_id,)
+        ).fetchone()
+        return (user_id, account_email, row["session_version"]) if row is not None else None
 
 
 def _google_auth_redirect(result: str) -> RedirectResponse:
@@ -360,11 +482,12 @@ def complete_google_login(request: Request, response: Response) -> dict[str, Any
     if not handoff or oauth.create_client("google") is None:
         raise HTTPException(status_code=401, detail="Google sign-in expired. Start again.")
     try:
-        user_id, email = google_handoff.loads(handoff, max_age=GOOGLE_HANDOFF_TTL)
-    except BadData as exc:
+        user_id, email, *versions = google_handoff.loads(handoff, max_age=GOOGLE_HANDOFF_TTL)
+        session_version = versions[0] if versions else 0
+    except (BadData, ValueError) as exc:
         raise HTTPException(status_code=401, detail="Google sign-in expired. Start again.") from exc
 
-    _require_verified_email(user_id, email)
+    _require_verified_session(user_id, email, session_version)
     response.delete_cookie(
         GOOGLE_HANDOFF_COOKIE,
         path=GOOGLE_HANDOFF_PATH,
@@ -373,7 +496,7 @@ def complete_google_login(request: Request, response: Response) -> dict[str, Any
         samesite="strict",
     )
     response.headers["Cache-Control"] = "no-store"
-    return {"token": _create_token(user_id, email), "user_id": user_id, "email": email}
+    return {"token": _create_token(user_id, email, session_version), "user_id": user_id, "email": email}
 
 
 @app.post("/api/entries/extract")
