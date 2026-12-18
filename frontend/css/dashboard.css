@@ -664,13 +664,16 @@ body {
   cursor: pointer;
 }
 
-.profile-button img {
-  width: 36px;
-  height: 36px;
-}
-
-[data-theme="dark"] .profile-button img {
-  filter: brightness(0) invert(1);
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  font: 700 18px/1 system-ui, sans-serif;
 }
 
 .profile-button:hover {

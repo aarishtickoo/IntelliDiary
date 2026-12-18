@@ -29,23 +29,31 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from backend.accounts import get_or_create_google_user, register_user
 from backend.ai.extractor import DiaryExtractor
-from backend.ai.generation_service import GenerationService
 from backend.email_service import send_password_reset_email, send_verification_email
 from backend.otp_service import generate_otp, hash_otp
-from backend.schema import Category, Entry, EntryType
+from backend.schema import Category, Entry, EntryType, Conversation, Message, SendMessageRequest, SendMessageResponse
 from backend.service import (
     EntryEmbeddingError,
     create_entry_for_user,
     edit_entry_for_user,
     extract_entry_for_user,
     search_entries_for_user,
+    send_message_for_user,
 )
 from backend.store import DiaryStore
 
 load_dotenv()
+INVITE_ONLY = os.getenv("INVITE_ONLY", "false").strip().lower() not in {"", "false", "0", "no", "off"}
+INVITED_EMAILS = {
+    email.strip().lower()
+    for email in os.getenv("INVITED_EMAILS", "").split(",")
+    if email.strip()
+}
+INVITE_ONLY_MESSAGE = "IntelliDiary is currently invite-only. Please use an invited email address."
+
 AUTH_SECRET = os.getenv("INTELLIDIARY_AUTH_SECRET")
-if not AUTH_SECRET or AUTH_SECRET == "dev-secret-change-in-prod":
-    raise RuntimeError("Set INTELLIDIARY_AUTH_SECRET to a private value.")
+if not AUTH_SECRET or len(AUTH_SECRET) < 32:
+    raise RuntimeError("Set INTELLIDIARY_AUTH_SECRET to a strong private value.")
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
@@ -84,6 +92,7 @@ bearer_auth = HTTPBearer(auto_error=False)
 
 
 def _verify_password(password: str, stored_hash: str) -> bool:
+    """Check a password against its stored salted hash."""
     try:
         salt, digest = stored_hash.split("$", 1)
     except ValueError:
@@ -154,6 +163,8 @@ def _require_verified_session(user_id: int, email: str, session_version: int) ->
 
 
 class AuthRequest(BaseModel):
+    """Email and password credentials for account authentication."""
+
     email: str = Field(..., min_length=3)
     password: str = Field(..., min_length=6)
 
@@ -184,12 +195,16 @@ class ResetPasswordRequest(ForgotPasswordRequest):
 
 
 class ExtractEntryRequest(BaseModel):
+    """Diary entry text and metadata for liked-item extraction."""
+
     entry_id: str = Field(..., min_length=1)
     text: str = Field(..., min_length=1)
     entry_date: str | None = None
 
 
 class CreateEntryRequest(BaseModel):
+    """Fields for creating a diary entry."""
+
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(min_length=1, pattern=r"\S")
@@ -199,6 +214,8 @@ class CreateEntryRequest(BaseModel):
 
 
 class EditEntryRequest(BaseModel):
+    """Optional updates to an existing diary entry."""
+
     model_config = ConfigDict(extra="forbid")
 
     title: str | None = Field(default=None, min_length=1, pattern=r"\S")
@@ -209,21 +226,31 @@ class EditEntryRequest(BaseModel):
     @field_validator("title", "content", "entry_type")
     @classmethod
     def reject_null_fields(cls, value: str | None) -> str:
+        """Reject explicit null values for required entry fields."""
         if value is None:
             raise ValueError("Field cannot be null")
         return value
 
 
-class RagRecallRequest(BaseModel):
-    """A natural-language question about the authenticated user's diary."""
+class ConversationTitleRequest(BaseModel):
+    """Title for creating or renaming a conversation."""
 
-    question: str = Field(min_length=1, pattern=r"\S")
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, pattern=r"\S")
 
 
-@app.post("/api/auth/signup")
+def _registration_allowed(email: str) -> bool:
+    """Check whether a normalized email can create a new account."""
+    return not INVITE_ONLY or email in INVITED_EMAILS
+
+
+@app.post("/api/auth/signup", tags=["Authentication"])
 def signup(req: AuthRequest) -> dict[str, Any]:
     """Register a password account and send its first verification code."""
     email = req.email.strip().lower()
+    if not _registration_allowed(email):
+        raise HTTPException(status_code=403, detail=INVITE_ONLY_MESSAGE)
     with store._connect() as conn:
         user_id = register_user(conn, email, req.password)
         if user_id is None:
@@ -264,7 +291,7 @@ def _send_email_otp(conn: Connection[DictRow], user_id: int, email: str) -> None
         raise HTTPException(status_code=503, detail="Could not send verification email. Try again.") from exc
 
 
-@app.post("/api/auth/verify-email")
+@app.post("/api/auth/verify-email", tags=["Authentication"])
 def verify_email(req: VerifyEmailRequest) -> dict[str, Any]:
     """Verify an email code and issue a token after the transaction commits."""
     row = _password_account(req)
@@ -289,7 +316,7 @@ def verify_email(req: VerifyEmailRequest) -> dict[str, Any]:
     }
 
 
-@app.post("/api/auth/resend-verification")
+@app.post("/api/auth/resend-verification", tags=["Authentication"])
 def resend_verification(req: AuthRequest) -> dict[str, bool]:
     """Send a replacement verification code after the resend cooldown."""
     row = _password_account(req)
@@ -298,7 +325,7 @@ def resend_verification(req: AuthRequest) -> dict[str, bool]:
     return {"verification_required": True}
 
 
-@app.post("/api/auth/login")
+@app.post("/api/auth/login", tags=["Authentication"])
 def login(req: AuthRequest) -> dict[str, Any]:
     """Issue a token for a verified password account."""
     row = _password_account(req)
@@ -344,7 +371,7 @@ def _send_password_reset_otp(email: str) -> None:
         logger.error("Unable to prepare or send a password reset email")
 
 
-@app.post("/api/auth/forgot-password", status_code=202)
+@app.post("/api/auth/forgot-password", status_code=202, tags=["Authentication"])
 def forgot_password(
     req: ForgotPasswordRequest, request: Request, background_tasks: BackgroundTasks
 ) -> dict[str, str]:
@@ -355,7 +382,7 @@ def forgot_password(
     return {"message": "If the account is eligible, a password reset code will be sent."}
 
 
-@app.post("/api/auth/verify-reset-code")
+@app.post("/api/auth/verify-reset-code", tags=["Authentication"])
 def verify_reset_code(
     req: VerifyResetCodeRequest, request: Request, response: Response
 ) -> dict[str, str]:
@@ -378,7 +405,7 @@ def verify_reset_code(
     raise HTTPException(status_code=400, detail="Invalid or expired password reset code.")
 
 
-@app.post("/api/auth/reset-password", status_code=204)
+@app.post("/api/auth/reset-password", status_code=204, tags=["Authentication"])
 def reset_password(req: ResetPasswordRequest, request: Request) -> Response:
     """Set a new password and invalidate existing sessions using a valid reset token."""
     email = req.email.strip().lower()
@@ -394,7 +421,7 @@ def reset_password(req: ResetPasswordRequest, request: Request) -> Response:
     return Response(status_code=204)
 
 
-@app.get("/api/auth/google/login", response_class=RedirectResponse, status_code=302)
+@app.get("/api/auth/google/login", response_class=RedirectResponse, status_code=302, tags=["Authentication"])
 async def google_login(request: Request) -> RedirectResponse:
     """Start the Google OpenID Connect authorization flow."""
     google = oauth.create_client("google")
@@ -406,10 +433,10 @@ async def google_login(request: Request) -> RedirectResponse:
     return response
 
 
-def _resolve_google_user(subject: str, email: str) -> tuple[int, str, int] | None:
+def _resolve_google_user(subject: str, email: str, allow_create: bool) -> tuple[int, str, int] | None:
     """Resolve the Google account and bind the handoff to its session version."""
     with store._connect() as conn:
-        account = get_or_create_google_user(conn, subject, email)
+        account = get_or_create_google_user(conn, subject, email, allow_create=allow_create)
         if account is None:
             return None
         user_id, account_email = account
@@ -428,7 +455,7 @@ def _google_auth_redirect(result: str) -> RedirectResponse:
     )
 
 
-@app.get("/api/auth/google/callback", response_class=RedirectResponse, status_code=303)
+@app.get("/api/auth/google/callback", response_class=RedirectResponse, status_code=303, tags=["Authentication"])
 async def google_callback(request: Request) -> RedirectResponse:
     """Verify the Google identity and resolve its IntelliDiary account."""
     google = oauth.create_client("google")
@@ -458,9 +485,11 @@ async def google_callback(request: Request) -> RedirectResponse:
     if userinfo.get("email_verified") is not True or not isinstance(email, str) or not email.strip():
         return _google_auth_redirect("unverified_email")
 
-    account = await run_in_threadpool(_resolve_google_user, subject, email.strip().lower())
+    email = email.strip().lower()
+    allow_create = _registration_allowed(email)
+    account = await run_in_threadpool(_resolve_google_user, subject, email, allow_create)
     if account is None:
-        return _google_auth_redirect("email_in_use")
+        return _google_auth_redirect("email_in_use" if allow_create else "invite_only")
 
     response = _google_auth_redirect("complete")
     response.set_cookie(
@@ -475,7 +504,7 @@ async def google_callback(request: Request) -> RedirectResponse:
     return response
 
 
-@app.post(GOOGLE_HANDOFF_PATH)
+@app.post(GOOGLE_HANDOFF_PATH, tags=["Authentication"])
 def complete_google_login(request: Request, response: Response) -> dict[str, Any]:
     """Issue the IntelliDiary bearer token for a verified Google sign-in."""
     handoff = request.cookies.get(GOOGLE_HANDOFF_COOKIE)
@@ -499,10 +528,11 @@ def complete_google_login(request: Request, response: Response) -> dict[str, Any
     return {"token": _create_token(user_id, email, session_version), "user_id": user_id, "email": email}
 
 
-@app.post("/api/entries/extract")
+@app.post("/api/entries/extract", tags=["Entries"])
 def extract_and_save(
     req: ExtractEntryRequest, user: dict[str, Any] = Depends(get_current_user)
 ) -> dict[str, Any]:
+    """Extract and save liked items from the user's diary entry."""
     return extract_entry_for_user(
         store=store,
         extractor=extractor,
@@ -514,14 +544,16 @@ def extract_and_save(
 
 
 def _get_entry_or_404(user_id: int, entry_id: str) -> Entry:
+    """Retrieve an owned entry or raise a 404."""
     entry = store.get_entry(user_id, entry_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Entry not found")
     return entry
 
 
-@app.post("/api/entries", status_code=201)
+@app.post("/api/entries", status_code=201, tags=["Entries"])
 def create_entry(req: CreateEntryRequest, user: dict[str, Any] = Depends(get_current_user)) -> Entry:
+    """Create a diary entry and its search embedding."""
     try:
         return create_entry_for_user(store, int(user["uid"]), Entry(**req.model_dump()))
     except (EntryEmbeddingError, DatabaseError) as exc:
@@ -529,25 +561,29 @@ def create_entry(req: CreateEntryRequest, user: dict[str, Any] = Depends(get_cur
         raise HTTPException(status_code=503, detail="Could not save entry. Please try again.") from None
 
 
-@app.get("/api/entries")
+@app.get("/api/entries", tags=["Entries"])
 def list_entries(
     entry_type: EntryType | None = Query(default=None),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> list[Entry]:
+    """List the user's diary entries, optionally filtered by entry type."""
     return store.list_entries(int(user["uid"]), entry_type=entry_type)
 
 
 class EntrySearchResult(BaseModel):
+    """A matching diary entry and its similarity score."""
+
     entry: Entry
     similarity: float
 
 
-@app.get("/api/entries/search")
+@app.get("/api/entries/search", tags=["Entries"])
 def search_entries(
     q: str = Query(min_length=1),
     top_k: int = Query(default=5, ge=1, le=50),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> list[EntrySearchResult]:
+    """Search the user's diary entries by semantic similarity."""
     query = q.strip()
     if not query:
         raise HTTPException(status_code=422, detail="Search query cannot be blank.")
@@ -560,15 +596,17 @@ def search_entries(
     return [EntrySearchResult(entry=entry, similarity=score) for entry, score in matches]
 
 
-@app.get("/api/entries/{entry_id}")
+@app.get("/api/entries/{entry_id}", tags=["Entries"])
 def get_entry(entry_id: str, user: dict[str, Any] = Depends(get_current_user)) -> Entry:
+    """Retrieve a diary entry owned by the authenticated user."""
     return _get_entry_or_404(int(user["uid"]), entry_id)
 
 
-@app.patch("/api/entries/{entry_id}")
+@app.patch("/api/entries/{entry_id}", tags=["Entries"])
 def edit_entry(
     entry_id: str, req: EditEntryRequest, user: dict[str, Any] = Depends(get_current_user)
 ) -> Entry:
+    """Update an owned diary entry and refresh its embedding as needed."""
     try:
         entry = edit_entry_for_user(store, int(user["uid"]), entry_id, **req.model_dump(exclude_unset=True))
     except (EntryEmbeddingError, DatabaseError) as exc:
@@ -579,18 +617,105 @@ def edit_entry(
     return entry
 
 
-@app.delete("/api/entries/{entry_id}", status_code=204)
+@app.delete("/api/entries/{entry_id}", status_code=204, tags=["Entries"])
 def delete_entry(entry_id: str, user: dict[str, Any] = Depends(get_current_user)) -> Response:
+    """Delete an owned diary entry."""
     if not store.delete_entry(int(user["uid"]), entry_id):
         raise HTTPException(status_code=404, detail="Entry not found")
     return Response(status_code=204)
 
 
-@app.post("/api/audio/transcribe")
+def _get_conversation_or_404(user_id: int, conversation_id: str) -> Conversation:
+    """Retrieve an owned conversation or raise a 404."""
+    conversation = store.get_conversation(user_id, conversation_id)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
+
+
+@app.post("/api/conversations", status_code=201, tags=["Conversations"])
+def create_conversation(
+    req: ConversationTitleRequest, user: dict[str, Any] = Depends(get_current_user)
+) -> Conversation:
+    """Create a conversation for the authenticated user."""
+    user_id = int(user["uid"])
+    try:
+        conversation_id = store.create_conversation(user_id, req.title)
+        return _get_conversation_or_404(user_id, conversation_id)
+    except DatabaseError as exc:
+        logger.error("Conversation creation failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Could not save conversation. Please try again.") from None
+
+
+@app.get("/api/conversations", tags=["Conversations"])
+def list_conversations(user: dict[str, Any] = Depends(get_current_user)) -> list[Conversation]:
+    """List the authenticated user's conversations."""
+    return store.list_conversations(int(user["uid"]))
+
+
+@app.post("/api/conversations/messages", tags=["Conversations"])
+def send_message(
+    req: SendMessageRequest, user: dict[str, Any] = Depends(get_current_user)
+) -> SendMessageResponse:
+    """Generate and save an answer to the user's diary question."""
+    try:
+        result = send_message_for_user(store, int(user["uid"]), req.question.strip(), req.conversation_id)
+    except (EntryEmbeddingError, DatabaseError) as exc:
+        logger.error("Conversation message failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Could not process message. Please try again.") from None
+    except APIError as exc:
+        logger.error("Conversation answer generation failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Could not generate an answer. Please try again.") from None
+
+    if result is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    conversation_id, answer = result
+    return SendMessageResponse(conversation_id=conversation_id, answer=answer)
+
+
+@app.get("/api/conversations/{conversation_id}", tags=["Conversations"])
+def get_conversation(conversation_id: str, user: dict[str, Any] = Depends(get_current_user)) -> Conversation:
+    """Retrieve an owned conversation."""
+    return _get_conversation_or_404(int(user["uid"]), conversation_id)
+
+
+@app.patch("/api/conversations/{conversation_id}", tags=["Conversations"])
+def rename_conversation(
+    conversation_id: str, req: ConversationTitleRequest, user: dict[str, Any] = Depends(get_current_user)
+) -> Conversation:
+    """Rename an owned conversation."""
+    user_id = int(user["uid"])
+    try:
+        if not store.rename_conversation(user_id, conversation_id, req.title):
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return _get_conversation_or_404(user_id, conversation_id)
+    except DatabaseError as exc:
+        logger.error("Conversation rename failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Could not save conversation. Please try again.") from None
+
+
+@app.delete("/api/conversations/{conversation_id}", status_code=204, tags=["Conversations"])
+def delete_conversation(conversation_id: str, user: dict[str, Any] = Depends(get_current_user)) -> Response:
+    """Delete an owned conversation and its messages."""
+    if not store.delete_conversation(int(user["uid"]), conversation_id):
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return Response(status_code=204)
+
+
+@app.get("/api/conversations/{conversation_id}/messages", tags=["Conversations"])
+def list_messages(conversation_id: str, user: dict[str, Any] = Depends(get_current_user)) -> list[Message]:
+    """Retrieve the messages in an owned conversation."""
+    user_id = int(user["uid"])
+    _get_conversation_or_404(user_id, conversation_id)
+    return store.list_messages(user_id, conversation_id)
+
+
+@app.post("/api/audio/transcribe", tags=["Audio"])
 def transcribe_audio(
     audio: UploadFile = File(...),
     _user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, str]:
+    """Transcribe an uploaded audio recording of up to 10 MiB."""
     max_bytes = 10 * 1024 * 1024
     clip = audio.file.read(max_bytes + 1)
 
@@ -618,37 +743,19 @@ def transcribe_audio(
     return {"text": text}
 
 
-@app.get("/api/items")
+@app.get("/api/items", tags=["Items"])
 def get_items(
     category: Category | None = Query(default=None),
     user: dict[str, Any] = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
+    """List the user's liked items, optionally filtered by category."""
     return store.list_items(user_id=int(user["uid"]), category=category)
 
 
-@app.post("/api/recall/rag")
-def ask_rag_recall(
-    req: RagRecallRequest, user: dict[str, Any] = Depends(get_current_user)
-) -> dict[str, str]:
-    """Answer a question using the authenticated user's relevant diary entries."""
-    question = req.question.strip()
-    try:
-        matches = search_entries_for_user(store, int(user["uid"]), question)
-    except (EntryEmbeddingError, DatabaseError) as exc:
-        logger.error("RAG entry search failed (%s)", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Could not search entries. Please try again.") from None
-
-    try:
-        answer = GenerationService().generate(question, matches)
-    except APIError as exc:
-        logger.error("RAG answer generation failed (%s)", type(exc).__name__)
-        raise HTTPException(status_code=502, detail="Could not generate an answer. Please try again.") from None
-    return {"answer": answer}
-
-
-@app.get("/", response_class=FileResponse)
-@app.get("/frontend/html/authentication.html", response_class=FileResponse, include_in_schema=False)
+@app.get("/", response_class=FileResponse, tags=["Frontend"])
+@app.get("/frontend/html/authentication.html", response_class=FileResponse, include_in_schema=False, tags=["Frontend"])
 def authentication_page() -> FileResponse:
+    """Serve the IntelliDiary sign-in page."""
     return FileResponse(
         FRONTEND_DIR / "html" / "authentication.html",
         media_type="text/html",

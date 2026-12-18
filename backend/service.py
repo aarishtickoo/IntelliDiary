@@ -11,7 +11,8 @@ from psycopg import Connection
 from psycopg.rows import DictRow
 
 from backend.ai.extractor import DiaryExtractor
-from backend.schema import Entry, EntryType
+from backend.ai.generation_service import GenerationService
+from backend.schema import Entry, EntryType, Message
 from backend.ai.semantic_search import EMBEDDING_MODEL_NAME, get_semantic_search
 from backend.store import EMBEDDING_DIMENSIONS, DiaryStore
 
@@ -83,6 +84,36 @@ def search_entries_for_user(
 ) -> list[tuple[Entry, float]]:
     embedding = _embed_text(query)
     return store.search_similar_entries(user_id, embedding, EMBEDDING_MODEL_NAME, limit=top_k)
+
+
+def send_message_for_user(
+    store: DiaryStore, user_id: int, question: str, conversation_id: str | None = None
+) -> tuple[str, str] | None:
+    """Generate and persist a diary answer, returning the conversation ID and answer."""
+    history: list[Message] = []
+    if conversation_id is not None:
+        if store.get_conversation(user_id, conversation_id) is None:
+            return None
+        history = store.list_messages(user_id, conversation_id)[-10:]
+
+    previous_questions = [message.content for message in history if message.role == "user"][-2:]
+    query = "\n".join([*previous_questions, question])
+    matches = search_entries_for_user(store, user_id, query)
+    answer = GenerationService().generate(question, matches, history=history)
+
+    with store._connect() as conn:
+        if conversation_id is None:
+            conversation_id = store.create_conversation(user_id, question[:60], connection=conn)
+
+        # Keep the conversation and both messages in a single transaction.
+        if store.add_message(user_id, conversation_id, "user", question, connection=conn) is None:
+            conn.rollback()
+            return None
+        if store.add_message(user_id, conversation_id, "assistant", answer, connection=conn) is None:
+            conn.rollback()
+            return None
+
+    return conversation_id, answer
 
 
 def extract_entry_for_user(

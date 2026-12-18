@@ -82,6 +82,8 @@ import { setupPasswordToggles } from "../shared/auth-controls.js";
     window.history.replaceState(null, "", url);
     if (googleResult === "complete") {
       completeGoogleSignIn();
+    } else if (googleResult === "invite_only") {
+      status.textContent = "IntelliDiary is currently invite-only. Please use an invited email address.";
     } else if (googleResult === "email_in_use") {
       status.textContent = "An account already uses this email address. Sign in with your password.";
     } else if (googleResult === "unverified_email") {

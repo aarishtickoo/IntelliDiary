@@ -1,5 +1,5 @@
 @import url("./theme.css");
-@import url("./authentication.css");
+@import url("./authentication.css?v=auth-logo");
 @import url("./appearance.css");
 
 * { box-sizing: border-box; }

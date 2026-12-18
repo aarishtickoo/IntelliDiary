@@ -17,7 +17,7 @@ from psycopg.types.json import Jsonb
 
 from backend.accounts import hash_password
 from backend.otp_service import verify_otp
-from backend.schema import Category, Entry, EntryLikedItems, EntryType, ExtractedLikedItem
+from backend.schema import Category, Entry, EntryLikedItems, EntryType, ExtractedLikedItem, Conversation, MessageRole, Message
 
 EMBEDDING_DIMENSIONS = 384
 MIN_SIMILARITY = 0.20
@@ -146,6 +146,24 @@ class DiaryStore:
                     UNIQUE (user_id, entry_id, canonical_name)
                 );
 
+                CREATE TABLE IF NOT EXISTS conversations (
+                    id TEXT PRIMARY KEY,
+                    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    title TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                
+                CREATE TABLE IF NOT EXISTS messages (
+                    id TEXT PRIMARY KEY,
+                    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+                    content TEXT NOT NULL,
+                    sequence_number INTEGER NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE (conversation_id, sequence_number)
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_items_user_category
                     ON items (user_id, category);
 
@@ -154,6 +172,9 @@ class DiaryStore:
 
                 CREATE INDEX IF NOT EXISTS idx_entries_user_id
                     ON entries (user_id);
+                
+                CREATE INDEX IF NOT EXISTS idx_conversations_user_id
+                    ON conversations (user_id);
 
                 """
             )
@@ -475,6 +496,114 @@ class DiaryStore:
                 (entry_id, user_id),
             )
             return cursor.rowcount == 1
+
+    def create_conversation(
+        self, user_id: int, title: str, *, connection: psycopg.Connection[DictRow] | None = None
+    ) -> str:
+        """Create a conversation for the user and return its ID."""
+        conversation_id = str(uuid4())
+        with (nullcontext(connection) if connection is not None else self._connect()) as conn:
+            conn.execute(
+                """
+                INSERT INTO conversations (id, user_id, title)
+                VALUES (%s, %s, %s)
+                """,
+                (conversation_id, user_id, title),
+            )
+        return conversation_id
+
+    def get_conversation(self, user_id: int, conversation_id: str) -> Conversation | None:
+        """Retrieve a conversation owned by the user."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM conversations WHERE id = %s AND user_id = %s",
+                (conversation_id, user_id),
+            ).fetchone()
+
+        if row is None:
+            return None
+        return Conversation(**(dict(row) | {"user_id": str(row["user_id"])}))
+
+    def list_conversations(self, user_id: int) -> list[Conversation]:
+        """List the user's conversations by most recent activity."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM conversations WHERE user_id = %s
+                ORDER BY updated_at DESC, created_at DESC, id DESC
+                """,
+                (user_id,),
+            ).fetchall()
+
+        return [Conversation(**(dict(row) | {"user_id": str(row["user_id"])})) for row in rows]
+
+    def rename_conversation(self, user_id: int, conversation_id: str, title: str) -> bool:
+        """Rename a conversation owned by the user."""
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                UPDATE conversations SET title = %s, updated_at = clock_timestamp()
+                WHERE id = %s AND user_id = %s
+                """,
+                (title, conversation_id, user_id),
+            )
+            return cursor.rowcount == 1
+
+    def delete_conversation(self, user_id: int, conversation_id: str) -> bool:
+        """Delete an owned conversation and its messages."""
+        with self._connect() as conn:
+            cursor = conn.execute(
+                "DELETE FROM conversations WHERE id = %s AND user_id = %s",
+                (conversation_id, user_id),
+            )
+            return cursor.rowcount == 1
+
+    def add_message(
+        self, user_id: int, conversation_id: str, role: MessageRole, content: str,
+        *, connection: psycopg.Connection[DictRow] | None = None,
+    ) -> str | None:
+        """Append a message to an owned conversation and return its ID."""
+        message_id = str(uuid4())
+        with (nullcontext(connection) if connection is not None else self._connect()) as conn:
+            # Lock the parent before assigning the next sequence number.
+            conversation = conn.execute(
+                "SELECT id FROM conversations WHERE id = %s AND user_id = %s FOR UPDATE",
+                (conversation_id, user_id),
+            ).fetchone()
+            if conversation is None:
+                return None
+
+            conn.execute(
+                """
+                INSERT INTO messages (id, conversation_id, role, content, sequence_number)
+                SELECT %s, %s, %s, %s, COALESCE(MAX(sequence_number), 0) + 1
+                FROM messages WHERE conversation_id = %s
+                """,
+                (message_id, conversation_id, role, content, conversation_id),
+            )
+            conn.execute(
+                """
+                UPDATE conversations SET updated_at = clock_timestamp()
+                WHERE id = %s AND user_id = %s
+                """,
+                (conversation_id, user_id),
+            )
+        return message_id
+
+    def list_messages(self, user_id: int, conversation_id: str) -> list[Message]:
+        """List messages in an owned conversation by sequence number."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT messages.* FROM messages
+                JOIN conversations ON conversations.id = messages.conversation_id
+                WHERE conversations.id = %s AND conversations.user_id = %s
+                ORDER BY messages.sequence_number ASC
+                """,
+                (conversation_id, user_id),
+            ).fetchall()
+
+        return [Message(**row) for row in rows]
 
     def upsert_entry_embedding(
         self,

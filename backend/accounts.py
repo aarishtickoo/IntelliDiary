@@ -30,9 +30,9 @@ def register_user(conn: Connection[DictRow], email: str, password: str) -> int |
 
 
 def get_or_create_google_user(
-    conn: Connection[DictRow], subject: str, email: str
+    conn: Connection[DictRow], subject: str, email: str, *, allow_create: bool = True
 ) -> tuple[int, str] | None:
-    """Resolve a verified Google subject without linking accounts by email."""
+    """Resolve a Google subject or create an account when permitted."""
     conn.execute(
         """
         UPDATE users SET email_verified = TRUE
@@ -44,6 +44,9 @@ def get_or_create_google_user(
     row = conn.execute(lookup, (subject,)).fetchone()
     if row is not None:
         return row["id"], row["email"]
+
+    if not allow_create:
+        return None
 
     row = conn.execute(
         """

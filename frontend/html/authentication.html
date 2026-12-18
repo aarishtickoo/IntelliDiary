@@ -4,10 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>IntelliDiary — Quiet Notes & Recall</title>
-  <script src="/frontend/js/shared/theme.js"></script>
+  <script src="/frontend/js/shared/theme.js?v=auth-logo"></script>
   <script type="module" src="/frontend/js/pages/authentication.js"></script>
   <link rel="icon" type="image/svg+xml" href="/frontend/icons/intellidiary-favicon.svg" />
-  <link rel="stylesheet" href="/frontend/css/common.css" />
+  <link rel="stylesheet" href="/frontend/css/common.css?v=auth-logo" />
   <link rel="stylesheet" href="/frontend/css/verify-email.css" />
 </head>
 <body class="authentication-page">
@@ -26,7 +26,9 @@
 
     <section id="auth-section" class="auth-panel">
       <div class="auth-brand">
-        <img src="/frontend/icons/intellidiary-favicon.svg"
+        <img src="/frontend/icons/intellidiary-favicon-green.svg"
+            data-light-src="/frontend/icons/intellidiary-favicon-green.svg"
+            data-dark-src="/frontend/icons/intellidiary-favicon.svg"
             alt="IntelliDiary logo"
             class="auth-logo" />
         <span>IntelliDiary</span>

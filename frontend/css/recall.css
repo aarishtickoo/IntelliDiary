@@ -1,5 +1,24 @@
-.recall-page .app-layout {
+body.recall-page {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.recall-page .app-layout,
+.recall-page .main-layout {
   min-height: 0;
+}
+
+.recall-page .app-layout > .sidebar {
+  min-height: 0;
+}
+
+.recall-page .sidebar-nav {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.recall-page .sidebar-footer {
+  flex-shrink: 0;
 }
 
 .recall-workspace {
@@ -13,6 +32,7 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   padding: clamp(20px, 3vw, 44px);
   color: var(--ink);
   background: var(--recall-bg);
@@ -28,6 +48,7 @@
 }
 
 .recall-header {
+  flex-shrink: 0;
   padding-bottom: 22px;
   border-bottom: 1px solid var(--recall-rule);
 }
@@ -46,18 +67,238 @@
   line-height: 1.4;
 }
 
+.recall-body {
+  display: flex;
+  flex: 1;
+  gap: 22px;
+  min-height: 0;
+}
+
+.recall-history {
+  display: flex;
+  flex: 0 0 190px;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 22px 16px 0 0;
+  border-right: 1px solid var(--recall-rule);
+}
+
+.recall-history h2 {
+  flex-shrink: 0;
+  margin: 20px 0 10px;
+  color: var(--recall-green);
+  font-size: 17px;
+}
+
+.recall-new-chat,
+.recall-history-list button {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.recall-new-chat {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fffdf7;
+  background: var(--accent);
+}
+
+.recall-history-list {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.recall-history-list button {
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.recall-history-menu button:hover,
+.recall-rename-form button:hover {
+  color: var(--recall-green);
+  background: var(--recall-question);
+}
+
+.recall-history-row {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.recall-history-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.recall-history-item:hover,
+.recall-history-item:focus-within,
+.recall-history-item:has([aria-pressed="true"], [aria-expanded="true"]) {
+  color: var(--recall-green);
+  background: var(--recall-question);
+}
+
+.recall-history-item:has([aria-pressed="true"]) {
+  border-color: var(--recall-rule);
+}
+
+.recall-history-list .recall-history-title {
+  min-width: 0;
+  padding-right: 0;
+  border: 0;
+  color: inherit;
+}
+
+.recall-history-title[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.recall-history-list .recall-history-menu-button {
+  width: auto;
+  padding: 6px 8px;
+  margin-right: 2px;
+  border: 0;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1.2;
+  opacity: 0;
+}
+
+.recall-history-item:hover .recall-history-menu-button,
+.recall-history-item:focus-within .recall-history-menu-button,
+.recall-history-item:has([aria-pressed="true"]) .recall-history-menu-button,
+.recall-history-menu-button[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .recall-history-list .recall-history-menu-button {
+    opacity: 1;
+  }
+}
+
+.recall-history-menu {
+  position: fixed;
+  inset: auto;
+  translate: -50% 0;
+  min-width: 120px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--recall-rule);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--recall-answer);
+  box-shadow: var(--recall-shadow);
+  transform-origin: top center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .recall-history-menu:popover-open {
+    animation: recall-menu-appear 150ms ease-out;
+  }
+}
+
+@keyframes recall-menu-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.recall-history-menu button {
+  padding: 6px 10px;
+}
+
+.recall-history-list .recall-delete-conversation {
+  color: var(--error);
+}
+
+.recall-rename-form {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.recall-rename-form input {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--recall-rule);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--field);
+  font: inherit;
+}
+
+.recall-rename-form button {
+  padding: 6px;
+  border-color: var(--recall-rule);
+  text-align: center;
+}
+
+.recall-rename-form button[type="submit"] {
+  color: #fffdf7;
+  background: var(--accent);
+}
+
+.recall-history-status {
+  flex-shrink: 0;
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.recall-history-status:empty {
+  display: none;
+}
+
+.recall-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
 .recall-conversation {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 18px;
-  min-height: 100px;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 22px 4px;
 }
 
 .recall-message {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   gap: 12px;
   max-width: min(86%, 780px);
@@ -85,9 +326,10 @@
   border-radius: 50%;
 }
 
-.recall-message-avatar img {
-  width: 26px;
-  height: 26px;
+.recall-message-diary .recall-message-avatar img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 
 .recall-bubble {
@@ -124,6 +366,7 @@
 }
 
 .recall-suggestions {
+  flex-shrink: 0;
   padding: 10px 0 17px;
 }
 
@@ -165,6 +408,7 @@
 
 .recall-form {
   display: flex;
+  flex-shrink: 0;
   gap: 12px;
   align-items: stretch;
   padding-top: 14px;
@@ -224,6 +468,43 @@
   outline-offset: 2px;
 }
 
+@media (max-width: 900px) {
+  .recall-body {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .recall-history {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    flex-basis: auto;
+    flex-shrink: 1;
+    max-height: 35%;
+    padding: 10px 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--recall-rule);
+  }
+
+  .recall-new-chat {
+    width: auto;
+  }
+
+  .recall-history h2 {
+    margin: 0;
+  }
+
+  .recall-history > .recall-history-status,
+  .recall-history-list {
+    grid-column: 1 / -1;
+  }
+
+  .recall-history-list {
+    align-self: stretch;
+  }
+}
+
 @media (max-width: 700px) {
   .recall-page .app-layout:not(.sidebar-collapsed) {
     flex-direction: column;
@@ -239,8 +520,23 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .recall-workspace {
-    min-height: 70dvh;
+  .recall-page .app-layout:not(.sidebar-collapsed) > .sidebar {
+    max-height: 25dvh;
+    overflow-y: auto;
+  }
+
+  .recall-page .app-layout:not(.sidebar-collapsed) .sidebar-nav {
+    flex-shrink: 0;
+  }
+
+  .recall-suggestion-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .recall-suggestion-list button {
+    flex-shrink: 0;
+    max-width: 100%;
   }
 
   .recall-message {

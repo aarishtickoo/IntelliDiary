@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field, field_validator
 
 Category = Literal["place", "food", "movie", "song", "book", "other"]
 EntryType = Literal["one_time", "recurring"]
+MessageRole = Literal["user", "assistant"]
 
 
 class Entry(BaseModel):
@@ -67,3 +68,34 @@ class EntryLikedItems(BaseModel):
         description="False when an entry has no liked items (e.g., purely negative/neutral)",
     )
     items: list[ExtractedLikedItem] = Field(default_factory=list)
+
+
+class Conversation(BaseModel):
+    id: str | None = None
+    user_id: str | None = None
+    title: str
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class Message(BaseModel):
+    id: str | None = None
+    conversation_id: str | None = None
+    role: MessageRole
+    content: str
+    sequence_number: int | None = None
+    created_at: datetime | None = None
+
+
+class SendMessageRequest(BaseModel):
+    """A question for a new or existing conversation."""
+
+    question: str = Field(min_length=1, pattern=r"\S")
+    conversation_id: str | None = None
+
+
+class SendMessageResponse(BaseModel):
+    """The conversation ID and generated diary answer."""
+
+    conversation_id: str
+    answer: str

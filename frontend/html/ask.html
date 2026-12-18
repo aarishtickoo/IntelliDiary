@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ask Your Diary · IntelliDiary</title>
   <script src="../js/shared/require-session.js"></script>
-  <script src="../js/shared/theme.js"></script>
-  <script type="module" src="../js/shared/profile.js"></script>
+  <script src="../js/shared/theme.js?v=auth-logo"></script>
+  <script type="module" src="../js/shared/profile.js?v=avatar"></script>
   <script type="module" src="../js/shared/search-shortcut.js"></script>
   <script type="module" src="../js/shared/sidebar.js"></script>
-  <script type="module" src="../js/pages/recall.js?v=rag"></script>
+  <script type="module" src="../js/pages/recall.js?v=floating-menu"></script>
   <link rel="icon" type="image/svg+xml" href="../icons/intellidiary-favicon.svg">
-  <link rel="stylesheet" href="../css/dashboard.css">
-  <link rel="stylesheet" href="../css/recall.css">
+  <link rel="stylesheet" href="../css/dashboard.css?v=avatar">
+  <link rel="stylesheet" href="../css/recall.css?v=floating-menu">
 </head>
 <body class="recall-page">
   <div class="app-layout">
@@ -74,32 +74,46 @@
           <p>Rediscover the moments, places and things you’ve loved.</p>
         </header>
 
-        <div class="recall-conversation" id="recall-conversation" role="log" aria-label="Diary conversation" tabindex="0"></div>
+        <div class="recall-body">
+          <aside class="recall-history" aria-labelledby="recall-history-heading">
+            <button type="button" class="recall-new-chat" id="recall-new-chat">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              New Chat
+            </button>
+            <h2 id="recall-history-heading">Conversations</h2>
+            <p class="recall-history-status" id="recall-history-status" role="status">Loading conversations…</p>
+            <ul class="recall-history-list" id="recall-history-list"></ul>
+          </aside>
 
-        <section class="recall-suggestions" aria-labelledby="recall-suggestions-heading">
-          <h2 id="recall-suggestions-heading">Try asking:</h2>
-          <div class="recall-suggestion-list">
-            <button type="button" data-recall-suggestion>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zm0 0L3 5l16-3 1 5-16 3Zm4-6 3 4m3-5 3 4"/></svg>
-              What movies have I enjoyed recently?
-            </button>
-            <button type="button" data-recall-suggestion>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20m14 0V2c-3 0-5 3-5 7v4h5"/></svg>
-              What restaurants have I liked?
-            </button>
-            <button type="button" data-recall-suggestion>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/></svg>
-              Which books have I mentioned?
-            </button>
+          <div class="recall-chat">
+            <div class="recall-conversation" id="recall-conversation" role="log" aria-label="Diary conversation" tabindex="0"></div>
+
+            <section class="recall-suggestions" aria-labelledby="recall-suggestions-heading">
+              <h2 id="recall-suggestions-heading">Try asking:</h2>
+              <div class="recall-suggestion-list">
+                <button type="button" data-recall-suggestion>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v10H4zm0 0L3 5l16-3 1 5-16 3Zm4-6 3 4m3-5 3 4"/></svg>
+                  What movies have I enjoyed recently?
+                </button>
+                <button type="button" data-recall-suggestion>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20m14 0V2c-3 0-5 3-5 7v4h5"/></svg>
+                  What restaurants have I liked?
+                </button>
+                <button type="button" data-recall-suggestion>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/></svg>
+                  Which books have I mentioned?
+                </button>
+              </div>
+            </section>
+
+            <form class="recall-form" id="recall-form">
+              <input type="text" id="recall-question" aria-label="Ask a question about your diary" placeholder="Ask a question about your diary…" required pattern=".*\S.*">
+              <button type="submit" id="recall-send" aria-label="Send question">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>
+              </button>
+            </form>
           </div>
-        </section>
-
-        <form class="recall-form" id="recall-form">
-          <input type="text" id="recall-question" aria-label="Ask a question about your diary" placeholder="Ask a question about your diary…" required pattern=".*\S.*">
-          <button type="submit" id="recall-send" aria-label="Send question">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>
-          </button>
-        </form>
+        </div>
       </main>
     </div>
   </div>

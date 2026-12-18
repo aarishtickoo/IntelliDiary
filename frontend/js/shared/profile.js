@@ -1,10 +1,12 @@
 const profileButton = document.querySelector("[data-profile-toggle]");
 
 if (profileButton) {
-  const icon = profileButton.querySelector("img") || document.createElement("img");
-  icon.src = "/frontend/icons/circle-user-round.svg";
-  icon.alt = "";
-  profileButton.replaceChildren(icon);
+  const userEmail = localStorage.getItem("id_email") || "";
+  const avatar = document.createElement("span");
+  avatar.className = "profile-avatar";
+  avatar.textContent = userEmail.charAt(0).toUpperCase() || "U";
+  avatar.setAttribute("aria-hidden", "true");
+  profileButton.replaceChildren(avatar);
 
   const menu = document.createElement("div");
   menu.id = "profile-dropdown";
@@ -13,7 +15,7 @@ if (profileButton) {
 
   const email = document.createElement("p");
   email.className = "profile-email";
-  email.textContent = localStorage.getItem("id_email") || "";
+  email.textContent = userEmail;
   email.hidden = !email.textContent;
 
   const signOut = document.createElement("button");

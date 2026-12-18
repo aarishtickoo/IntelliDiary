@@ -7,6 +7,10 @@
     const theme = themePreference || (systemTheme.matches ? "dark" : "light");
     document.documentElement.dataset.theme = theme;
 
+    document.querySelectorAll("img[data-light-src][data-dark-src]").forEach(image => {
+      image.src = theme === "dark" ? image.dataset.darkSrc : image.dataset.lightSrc;
+    });
+
     document.querySelectorAll("[data-theme-toggle]").forEach(button => {
       const state = button.getAttribute("role") === "switch" ? "aria-checked" : "aria-pressed";
       button.setAttribute(state, String(theme === "dark"));
