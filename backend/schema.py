@@ -99,3 +99,27 @@ class SendMessageResponse(BaseModel):
 
     conversation_id: str
     answer: str
+
+
+class FeedbackRequest(BaseModel):
+    """Feedback submitted by the authenticated user."""
+
+    content: str = Field(min_length=1)
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        """Trim feedback and reject blank submissions."""
+        content = value.strip()
+        if not content:
+            raise ValueError("Feedback cannot be blank")
+        return content
+
+
+class Feedback(BaseModel):
+    """A saved user feedback record."""
+
+    id: int
+    user_id: int
+    content: str
+    created_at: datetime

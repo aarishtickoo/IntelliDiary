@@ -31,7 +31,7 @@ from backend.accounts import get_or_create_google_user, register_user
 from backend.ai.extractor import DiaryExtractor
 from backend.email_service import send_password_reset_email, send_verification_email
 from backend.otp_service import generate_otp, hash_otp
-from backend.schema import Category, Entry, EntryType, Conversation, Message, SendMessageRequest, SendMessageResponse
+from backend.schema import Category, Entry, EntryType, Conversation, Message, SendMessageRequest, SendMessageResponse, Feedback, FeedbackRequest
 from backend.service import (
     EntryEmbeddingError,
     create_entry_for_user,
@@ -43,7 +43,7 @@ from backend.service import (
 from backend.store import DiaryStore
 
 load_dotenv()
-INVITE_ONLY = os.getenv("INVITE_ONLY", "false").strip().lower() not in {"", "false", "0", "no", "off"}
+INVITE_ONLY = os.getenv("INVITE_ONLY", "true").lower() == "true"
 INVITED_EMAILS = {
     email.strip().lower()
     for email in os.getenv("INVITED_EMAILS", "").split(",")
@@ -750,6 +750,16 @@ def get_items(
 ) -> list[dict[str, Any]]:
     """List the user's liked items, optionally filtered by category."""
     return store.list_items(user_id=int(user["uid"]), category=category)
+
+
+@app.post("/api/feedback", status_code=201, tags=["Feedback"])
+def submit_feedback(req: FeedbackRequest, user: dict[str, Any] = Depends(get_current_user)) -> Feedback:
+    """Save feedback submitted by the authenticated user."""
+    try:
+        return store.create_feedback(int(user["uid"]), req.content.strip())
+    except DatabaseError as exc:
+        logger.error("Feedback submission failed (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Could not send feedback. Please try again.") from None
 
 
 @app.get("/", response_class=FileResponse, tags=["Frontend"])
